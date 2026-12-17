@@ -34,7 +34,7 @@ let isRedirectingForUnauthorized = false;
 const api = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json" },
-  withCredentials: true,
+  withCredentials: false,
 });
 
 // リクエストインターセプター（JWT トークンをヘッダーに付加）
@@ -71,6 +71,10 @@ api.interceptors.response.use(
 
 export function getApiErrorMessage(error: unknown, fallback = "保存に失敗しました") {
   if (axios.isAxiosError(error)) {
+    if (error.response?.status === 502 || error.response?.status === 504) {
+      return "データベースを再開中の可能性があります。少し待ってから再試行してください。";
+    }
+
     const data = error.response?.data;
 
     if (typeof data?.error === "string") {

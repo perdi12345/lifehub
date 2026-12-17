@@ -14,6 +14,7 @@ Rails.application.routes.draw do
       get  "me", to: "users#me"
       patch "me", to: "users#update"
       patch "me/password", to: "users#update_password"
+      get "dashboard", to: "dashboard#show"
       delete "records/:feature", to: "records#destroy"
 
       # Assets
@@ -31,7 +32,15 @@ Rails.application.routes.draw do
       resources :memos, only: %i[index show create update destroy]
 
       # Files
-      resources :files, only: %i[index create destroy]
+      resources :files, only: %i[index create destroy] do
+        collection do
+          post :direct_upload
+          post :complete
+        end
+        member do
+          get :download
+        end
+      end
     end
   end
 

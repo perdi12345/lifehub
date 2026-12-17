@@ -1,19 +1,26 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Plus, Pin, Search } from "lucide-react";
 import MemoCard from "@/components/memos/MemoCard";
 import MemoEditor from "@/components/memos/MemoEditor";
 import { useMemos, useCreateMemo, useUpdateMemo, useDeleteMemo } from "@/hooks/useApi";
+import { getApiErrorMessage } from "@/lib/api";
 import { useActivityLogStore } from "@/stores/activityLogStore";
 import type { Memo, MemoForm } from "@/types";
 
 export default function MemosPage() {
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [selected, setSelected] = useState<Memo | null>(null);
   const [creating, setCreating] = useState(false);
 
-  const { data: memos = [], isLoading } = useMemos(search || undefined);
+  useEffect(() => {
+    const timeoutId = window.setTimeout(() => setDebouncedSearch(search.trim()), 400);
+    return () => window.clearTimeout(timeoutId);
+  }, [search]);
+
+  const { data: memos = [], error, isFetching, isLoading, refetch } = useMemos(debouncedSearch || undefined);
   const createMemo  = useCreateMemo();
   const updateMemo  = useUpdateMemo();
   const deleteMemo  = useDeleteMemo();
@@ -75,6 +82,15 @@ export default function MemosPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+
+          {error && (
+            <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+              <p>{getApiErrorMessage(error, "メモを読み込めませんでした。")}</p>
+              <button className="mt-2 underline" disabled={isFetching} onClick={() => void refetch()}>
+                {isFetching ? "再試行中..." : "再試行"}
+              </button>
+            </div>
+          )}
 
           <div className="space-y-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
             {isLoading ? (

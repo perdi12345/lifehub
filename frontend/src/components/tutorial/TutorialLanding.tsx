@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { IS_REGISTRATION_ENABLED } from "@/lib/auth";
 import {
   ArrowDown,
   ArrowLeft,
@@ -270,9 +271,11 @@ export default function TutorialLanding() {
         <nav className="flex items-center gap-2 sm:gap-5" aria-label="メインナビゲーション">
           <a href="#features" className="hidden text-sm font-medium text-slate-600 transition hover:text-slate-950 sm:inline">できること</a>
           <Link href="/auth/login" className="rounded-full px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white sm:px-4 sm:text-sm">ログイン</Link>
-          <Link href="/auth/register" className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 sm:px-5 sm:text-sm">
-            無料で始める <ArrowUpRight size={14} />
-          </Link>
+          {IS_REGISTRATION_ENABLED && (
+            <Link href="/auth/register" className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 sm:px-5 sm:text-sm">
+              無料で始める <ArrowUpRight size={14} />
+            </Link>
+          )}
         </nav>
       </header>
 
@@ -291,9 +294,11 @@ export default function TutorialLanding() {
             LifeHubは、資産・メモ・ファイルをまとめて管理できる生活ダッシュボード。散らばる記録をひとつに集めて、毎日をすっきり整えます。
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3 sm:mt-7">
-            <Link href="/auth/register" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-600 px-5 text-sm font-semibold text-white shadow-[0_10px_26px_-12px_rgba(1,118,200,0.8)] transition hover:-translate-y-0.5 hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:min-h-12 sm:px-6">
-              無料で使い始める <ArrowUpRight size={16} />
-            </Link>
+            {IS_REGISTRATION_ENABLED && (
+              <Link href="/auth/register" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-600 px-5 text-sm font-semibold text-white shadow-[0_10px_26px_-12px_rgba(1,118,200,0.8)] transition hover:-translate-y-0.5 hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:min-h-12 sm:px-6">
+                無料で使い始める <ArrowUpRight size={16} />
+              </Link>
+            )}
             <Link href="/auth/login" className="inline-flex min-h-12 items-center rounded-full px-5 text-sm font-semibold text-slate-700 transition hover:bg-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-700">
               ログイン
             </Link>
@@ -359,9 +364,11 @@ export default function TutorialLanding() {
             <p className="mt-3 text-sm leading-7 text-slate-300">あなたの暮らしに必要なものを、ひとつの場所へ。</p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <Link href="/auth/register" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-slate-950 transition hover:bg-brand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
-              会員登録 <ArrowUpRight size={16} />
-            </Link>
+            {IS_REGISTRATION_ENABLED && (
+              <Link href="/auth/register" className="inline-flex min-h-12 items-center gap-2 rounded-full bg-white px-6 text-sm font-semibold text-slate-950 transition hover:bg-brand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+                会員登録 <ArrowUpRight size={16} />
+              </Link>
+            )}
             <Link href="/auth/login" className="inline-flex min-h-12 items-center rounded-full border border-white/25 px-5 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
               ログイン
             </Link>

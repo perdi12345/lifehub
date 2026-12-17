@@ -2,8 +2,15 @@
 
 import { useRef, useState } from "react";
 import { Upload, FileText, Image, File, Trash2, Download, FolderOpen } from "lucide-react";
-import { useFiles, useUploadFile, useDeleteFile } from "@/hooks/useApi";
+import { useFiles, useUploadFile, useDeleteFile, useDownloadFile } from "@/hooks/useApi";
 import { useActivityLogStore } from "@/stores/activityLogStore";
+import { getApiErrorMessage } from "@/lib/api";
+import {
+  DIRECT_S3_UPLOAD_ENABLED,
+  DIRECT_UPLOAD_ACCEPT,
+  MAX_DIRECT_UPLOAD_BYTES,
+  MAX_LOCAL_UPLOAD_BYTES,
+} from "@/lib/fileUpload";
 import type { FileItem } from "@/types";
 
 function FileIcon({ type }: { type: string }) {
@@ -19,19 +26,43 @@ function formatBytes(bytes: number) {
 }
 
 export default function FilesPage() {
-  const { data: files = [], isLoading } = useFiles();
+  const { data: files = [], error, isFetching, isLoading, refetch } = useFiles();
   const uploadMutation = useUploadFile();
   const deleteMutation = useDeleteFile();
+  const downloadMutation = useDownloadFile();
   const addActivity = useActivityLogStore((state) => state.addItem);
   const [dragOver, setDragOver] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const maxUploadBytes = DIRECT_S3_UPLOAD_ENABLED ? MAX_DIRECT_UPLOAD_BYTES : MAX_LOCAL_UPLOAD_BYTES;
 
-  const handleFiles = (fileList: FileList) => {
-    Array.from(fileList).forEach((file) =>
-      uploadMutation.mutate(file, {
-        onSuccess: () => addActivity(`「${file.name}」をアップロードしました`),
-      })
-    );
+  const handleFiles = async (fileList: FileList | File[]) => {
+    setUploadError(null);
+
+    for (const file of Array.from(fileList)) {
+      if (file.size > maxUploadBytes) {
+        setUploadError(`ファイルは${DIRECT_S3_UPLOAD_ENABLED ? "10MB" : "50MB"}以下にしてください`);
+        continue;
+      }
+
+      try {
+        await uploadMutation.mutateAsync(file);
+        addActivity(`「${file.name}」をアップロードしました`);
+      } catch (error) {
+        setUploadError(getApiErrorMessage(error, `「${file.name}」をアップロードできませんでした`));
+      }
+    }
+  };
+
+  const handleDownload = (fileId: number) => {
+    const tab = window.open("about:blank", "_blank");
+    if (!tab) return;
+    tab.opener = null;
+
+    downloadMutation.mutate(fileId, {
+      onSuccess: ({ url }) => tab.location.assign(url),
+      onError: () => tab.close(),
+    });
   };
 
   return (
@@ -47,20 +78,42 @@ export default function FilesPage() {
           {uploadMutation.isPending ? "アップロード中..." : "アップロード"}
         </button>
         <input ref={inputRef} type="file" multiple className="hidden"
-          onChange={(e) => e.target.files && handleFiles(e.target.files)} />
+          accept={DIRECT_S3_UPLOAD_ENABLED ? DIRECT_UPLOAD_ACCEPT : undefined}
+          onChange={(e) => {
+            if (e.target.files) void handleFiles(e.target.files);
+            e.target.value = "";
+          }} />
       </div>
+
+      {error && (
+        <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+          <p>{getApiErrorMessage(error, "ファイル一覧を読み込めませんでした。")}</p>
+          <button className="mt-2 underline" disabled={isFetching} onClick={() => void refetch()}>
+            {isFetching ? "再試行中..." : "再試行"}
+          </button>
+        </div>
+      )}
+
+      {uploadError && (
+        <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+          {uploadError}
+        </p>
+      )}
 
       <div
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
-        onDrop={(e) => { e.preventDefault(); setDragOver(false); handleFiles(e.dataTransfer.files); }}
+        onDrop={(e) => { e.preventDefault(); setDragOver(false); void handleFiles(e.dataTransfer.files); }}
         onClick={() => inputRef.current?.click()}
         className={`cursor-pointer rounded-2xl border-2 border-dashed p-6 text-center transition-colors sm:p-10
           ${dragOver ? "border-brand-400 bg-brand-50 dark:bg-brand-500/10" : "border-slate-200 hover:border-brand-300 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-900"}`}
       >
         <FolderOpen size={32} className={`mx-auto mb-3 ${dragOver ? "text-brand-500" : "text-slate-300 dark:text-slate-600"}`} />
         <p className="text-sm text-slate-500 dark:text-slate-400">ドラッグ＆ドロップ、またはクリックして選択</p>
-        <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">最大 50MB / ファイル</p>
+        <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+          最大 {DIRECT_S3_UPLOAD_ENABLED ? "10MB" : "50MB"} / ファイル
+          {DIRECT_S3_UPLOAD_ENABLED && "・PDF、画像、CSV、テキスト、Office文書"}
+        </p>
       </div>
 
       {isLoading ? (
@@ -86,10 +139,10 @@ export default function FilesPage() {
                 </div>
               </div>
               <div className="mt-3 flex gap-2 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
-                <a href={f.url} target="_blank" rel="noreferrer"
+                <button type="button" onClick={() => handleDownload(f.id)}
                   className="btn-ghost py-1 text-xs flex-1 justify-center">
                   <Download size={12} /> 開く
-                </a>
+                </button>
                 <button onClick={() => {
                   if (!window.confirm(`「${f.original_name}」を削除しますか？`)) return;
                   deleteMutation.mutate(f.id, {

@@ -1,7 +1,7 @@
 default: &default
   adapter: postgresql
   encoding: unicode
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 1 } %>
   host:     <%= ENV.fetch("DB_HOST",     "db") %>
   port:     <%= ENV.fetch("DB_PORT",     "5432") %>
   username: <%= ENV.fetch("DB_USERNAME", "postgres") %>
@@ -18,8 +18,14 @@ test:
 production:
   adapter: postgresql
   encoding: unicode
-  url: <%= ENV['DATABASE_URL'] %>
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  host: <%= ENV.fetch("DB_HOST", "localhost") %>
+  port: <%= ENV.fetch("DB_PORT", "5432") %>
+  database: <%= ENV.fetch("DB_NAME", "lifehub_production") %>
+  username: <%= ENV.fetch("DB_USERNAME", "lifehub") %>
+  password: <%= ENV.fetch("DB_PASSWORD", "") %>
+  sslmode: <%= ENV.fetch("DB_SSLMODE", "verify-full") %>
+  sslrootcert: <%= ENV.fetch("DB_SSLROOTCERT", "/etc/ssl/certs/rds-global-bundle.pem") %>
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 1 } %>
 
 # production:
 #   <<: *default

@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import axios from "axios";
 import api from "@/lib/api";
+import { DIRECT_S3_UPLOAD_ENABLED } from "@/lib/fileUpload";
 import type {
   AssetItem,
   AssetForm,
@@ -14,11 +16,20 @@ import type {
   ProfileForm,
   RecordResetFeature,
   UserResponse,
+  DashboardData,
+  DirectUploadSession,
 } from "@/types";
 
 function invalidateAssetQueries(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["assets"] });
   qc.invalidateQueries({ queryKey: ["asset_snapshots"] });
+}
+
+export function useDashboard() {
+  return useQuery<DashboardData>({
+    queryKey: ["dashboard"],
+    queryFn: () => api.get("/dashboard").then((r) => r.data),
+  });
 }
 
 // ─── Assets ────────────────────────────────────────────────────
@@ -147,12 +158,37 @@ export function useFiles() {
 export function useUploadFile() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (file: File) => {
+    mutationFn: async (file: File) => {
+      if (DIRECT_S3_UPLOAD_ENABLED) {
+        const { data: upload } = await api
+          .post<DirectUploadSession>("/files/direct_upload", {
+            filename: file.name,
+            byte_size: file.size,
+          });
+        const form = new FormData();
+        Object.entries(upload.upload_fields).forEach(([key, value]) => form.append(key, value));
+        form.append("file", file);
+        await axios.post(upload.upload_url, form, { withCredentials: false });
+
+        const { data } = await api.post<FileItem>("/files/complete", {
+          key: upload.key,
+          original_name: upload.original_name,
+        });
+        return data;
+      }
+
       const fd = new FormData();
       fd.append("file[file]", file);
       return api.post("/files", fd, { headers: { "Content-Type": "multipart/form-data" } }).then((r) => r.data);
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["files"] }),
+  });
+}
+
+export function useDownloadFile() {
+  return useMutation({
+    mutationFn: (id: number) =>
+      api.get<{ url: string }>(`/files/${id}/download`).then((response) => response.data),
   });
 }
 
