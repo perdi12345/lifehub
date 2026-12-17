@@ -30,9 +30,9 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans:    ["var(--font-geist-sans)", "ui-sans-serif", "system-ui"],
-        mono:    ["var(--font-geist-mono)", "ui-monospace"],
-        display: ["var(--font-display)", "ui-sans-serif"],
+        sans:    ["ui-sans-serif", "system-ui", "sans-serif"],
+        mono:    ["ui-monospace", "SFMono-Regular", "monospace"],
+        display: ["ui-sans-serif", "system-ui", "sans-serif"],
       },
       borderRadius: {
         "4xl": "2rem",

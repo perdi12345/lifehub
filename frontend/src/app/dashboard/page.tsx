@@ -6,7 +6,8 @@ import { format } from "date-fns";
 import { ja } from "date-fns/locale";
 import Link from "next/link";
 import PortfolioChart from "@/components/money/PortfolioChart";
-import { useAssets, useAssetSnapshots, useMemos, useFiles } from "@/hooks/useApi";
+import { useDashboard } from "@/hooks/useApi";
+import { getApiErrorMessage } from "@/lib/api";
 import {
   buildPortfolioSummary,
   buildTotalChartPoints,
@@ -19,10 +20,10 @@ import {
 import { formatDeadlineDateTime, getDeadlineStatus, isDeadlineMemo, sortDeadlineMemos } from "@/lib/memos";
 
 export default function DashboardPage() {
-  const { data: assets = [] } = useAssets();
-  const { data: snapshots = [] } = useAssetSnapshots();
-  const { data: memos = [] } = useMemos();
-  const { data: files = [] } = useFiles();
+  const { data: dashboard, error, isFetching, refetch } = useDashboard();
+  const assets = dashboard?.assets ?? [];
+  const snapshots = dashboard?.asset_snapshots ?? [];
+  const memos = dashboard?.memos ?? [];
   const [chartRange, setChartRange] = useState<AssetChartRange>("3M");
   const [now, setNow] = useState(() => new Date());
 
@@ -62,6 +63,15 @@ export default function DashboardPage() {
         <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{format(now, "yyyy年M月d日（E）", { locale: ja })}</p>
       </div>
 
+      {error && (
+        <div role="alert" className="flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+          <p>{getApiErrorMessage(error, "データを読み込めませんでした。接続を確認して再試行してください。")}</p>
+          <button className="btn-ghost shrink-0" disabled={isFetching} onClick={() => void refetch()}>
+            {isFetching ? "再試行中..." : "再試行"}
+          </button>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
@@ -82,7 +92,7 @@ export default function DashboardPage() {
             icon: <Boxes size={18} />,
             color: "bg-amber-50 text-amber-600",
           },
-          { label: "メモ / ファイル", value: `${memos.length} / ${files.length}`, icon: <StickyNote size={18} />,  color: "bg-violet-50 text-violet-600" },
+          { label: "メモ / ファイル", value: `${memos.length} / ${dashboard?.file_count ?? 0}`, icon: <StickyNote size={18} />,  color: "bg-violet-50 text-violet-600" },
         ].map((c) => (
           <div key={c.label} className="card flex items-center gap-3 sm:gap-4">
             <div className={`p-2.5 rounded-xl shrink-0 ${c.color}`}>{c.icon}</div>

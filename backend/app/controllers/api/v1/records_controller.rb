@@ -11,17 +11,21 @@ module Api
       def destroy
         feature = params[:feature].to_s
 
+        if feature == "files"
+          current_user.user_files.find_each do |user_file|
+            user_file.purge_storage!
+            user_file.destroy!
+          end
+
+          return render json: { message: RESET_MESSAGES.fetch(feature) }
+        end
+
         ActiveRecord::Base.transaction do
           case feature
           when "assets"
             current_user.asset_items.destroy_all
           when "memos"
             current_user.memos.destroy_all
-          when "files"
-            current_user.user_files.find_each do |user_file|
-              user_file.file.purge if user_file.file.attached?
-              user_file.destroy!
-            end
           when "transactions"
             current_user.transactions.destroy_all
           else

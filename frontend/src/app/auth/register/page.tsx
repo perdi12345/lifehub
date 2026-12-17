@@ -6,7 +6,7 @@ import { z } from "zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import api, { getApiErrorMessage } from "@/lib/api";
-import { extractBearerToken, getPostAuthRedirectPath } from "@/lib/auth";
+import { extractBearerToken, getPostAuthRedirectPath, IS_REGISTRATION_ENABLED } from "@/lib/auth";
 import { useAuthStore } from "@/stores/authStore";
 import type { AuthResponse } from "@/types";
 
@@ -28,6 +28,18 @@ export default function RegisterPage() {
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Form>({
     resolver: zodResolver(schema),
   });
+
+  if (!IS_REGISTRATION_ENABLED) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 py-8 dark:bg-slate-950 sm:p-6">
+        <div className="card w-full max-w-sm text-center">
+          <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">新規登録は停止中です</h1>
+          <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">LifeHubの利用を開始する場合は管理者にお問い合わせください。</p>
+          <Link href="/auth/login" className="btn-primary mt-6 justify-center">ログインへ戻る</Link>
+        </div>
+      </div>
+    );
+  }
 
   const onSubmit = async (data: Form) => {
     try {

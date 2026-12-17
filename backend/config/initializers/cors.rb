@@ -11,6 +11,6 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
       headers: :any,
       methods: %i[get post put patch delete options head],
       expose: ["Authorization"], # 必要に応じて追加
-      credentials: true          # ← これが最重要！
+      credentials: false
   end
 end

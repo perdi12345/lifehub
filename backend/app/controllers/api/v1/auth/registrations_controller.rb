@@ -3,8 +3,15 @@ module Api
     module Auth
       class RegistrationsController < Devise::RegistrationsController
         respond_to :json
+        prepend_before_action :block_disabled_registration, only: :create
 
         private
+
+        def block_disabled_registration
+          return unless Rails.env.production? && !ActiveModel::Type::Boolean.new.cast(ENV.fetch("ALLOW_USER_REGISTRATION", "false"))
+
+          render json: { error: "新規登録は停止中です" }, status: :not_found
+        end
 
         def sign_up(resource_name, resource)
           sign_in(resource_name, resource, store: false)

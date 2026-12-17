@@ -4,7 +4,6 @@
 
 @layer base {
   :root {
-    --font-display: "Syne", ui-sans-serif;
     color-scheme: light;
   }
 

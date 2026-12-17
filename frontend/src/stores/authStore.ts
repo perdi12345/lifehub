@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { clearAuthSessionCookie, setAuthSessionCookie } from "@/lib/authSession";
 import type { User } from "@/types";
 
 type AuthStatus = "checking" | "authenticated" | "unauthenticated";
@@ -26,15 +25,13 @@ export const useAuthStore = create<AuthState>()(
       markHydrated: () =>
         set((state) => ({
           hasHydrated: true,
-          status: state.token ? "checking" : "unauthenticated",
+          status: state.token && state.user ? "authenticated" : state.token ? "checking" : "unauthenticated",
         })),
       setSession: (user, token) => {
-        setAuthSessionCookie();
         set({ user, token, status: "authenticated" });
       },
       setCurrentUser: (user) => set({ user, status: "authenticated" }),
       clearSession: () => {
-        clearAuthSessionCookie();
         set((state) => ({
           user: null,
           token: null,
@@ -46,7 +43,7 @@ export const useAuthStore = create<AuthState>()(
     {
       name: "auth-storage",
       storage: createJSONStorage(() => localStorage),
-      partialize: (state) => ({ token: state.token }),
+      partialize: (state) => ({ token: state.token, user: state.user }),
       onRehydrateStorage: () => (state, error) => {
         state?.markHydrated();
 

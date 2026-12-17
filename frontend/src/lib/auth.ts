@@ -1,6 +1,7 @@
-export const AUTH_SESSION_COOKIE_NAME = "lifehub_auth";
 export const DEFAULT_AUTHENTICATED_PATH = "/dashboard";
 export const PUBLIC_AUTH_PATHS = ["/auth/login", "/auth/register"] as const;
+export const IS_REGISTRATION_ENABLED =
+  process.env.NODE_ENV !== "production" || process.env.NEXT_PUBLIC_ALLOW_REGISTRATION === "true";
 
 export function isPublicPagePath(pathname: string) {
   return pathname === "/" || pathname === "/tutorial" || pathname.startsWith("/tutorial/");

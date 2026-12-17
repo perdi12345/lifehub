@@ -17,6 +17,8 @@ gem "jsonapi-serializer"
 
 # Storage (Active Storage)
 gem "aws-sdk-s3", require: false
+gem "aws-sdk-dynamodb", require: false
+gem "lamby", "7.0.0", require: false
 gem "image_processing", "~> 1.2"
 
 # CORS

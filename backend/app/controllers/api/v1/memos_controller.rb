@@ -5,7 +5,11 @@ module Api
 
       def index
         memos = current_user.memos.pinned_first
-        memos = memos.search(params[:q]) if params[:q].present?
+        if params[:q].present?
+          return render_error("検索語は200文字以内にしてください") if params[:q].to_s.length > 200
+
+          memos = memos.search(params[:q])
+        end
         render json: memos
       end
 

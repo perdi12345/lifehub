@@ -6,7 +6,7 @@ import { z } from "zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import api, { getApiErrorMessage } from "@/lib/api";
-import { extractBearerToken, getPostAuthRedirectPath } from "@/lib/auth";
+import { extractBearerToken, getPostAuthRedirectPath, IS_REGISTRATION_ENABLED } from "@/lib/auth";
 import { useAuthStore } from "@/stores/authStore";
 import type { AuthResponse } from "@/types";
 
@@ -72,10 +72,12 @@ export default function LoginPage() {
               {isSubmitting ? "ログイン中..." : "ログイン"}
             </button>
           </form>
-          <p className="mt-4 text-center text-sm text-slate-500 dark:text-slate-400">
-            アカウントがない場合は{" "}
-            <Link href="/auth/register" className="text-brand-600 hover:underline font-medium">新規登録</Link>
-          </p>
+          {IS_REGISTRATION_ENABLED && (
+            <p className="mt-4 text-center text-sm text-slate-500 dark:text-slate-400">
+              アカウントがない場合は{" "}
+              <Link href="/auth/register" className="text-brand-600 hover:underline font-medium">新規登録</Link>
+            </p>
+          )}
         </div>
       </div>
     </div>

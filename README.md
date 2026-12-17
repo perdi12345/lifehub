@@ -19,7 +19,7 @@
 | Backend | Ruby on Rails 7.2 (API mode) |
 | Authentication | Devise, devise-jwt |
 | Database | PostgreSQL 16 |
-| File storage | Active Storage (local / S3) |
+| File storage | Local: Active Storage / AWS: private S3 signed upload |
 | Development environment | Docker, Docker Compose |
 
 ## セットアップ
@@ -76,6 +76,52 @@ npm run dev
 
 フロントエンドは http://localhost:3000、API は http://localhost:3001 で起動します。DB 接続や API 接続先などの環境変数は、それぞれのローカル環境に合わせて設定してください。
 
+## AWS deploy
+
+AWS環境はまだ作成していません。実装した構成は、CloudFront + private S3 static site、API Gateway HTTP API + Rails Lambda、private Aurora PostgreSQL Serverless v2、DynamoDBのDB利用枠です。AWS新account planはリージョン横断できないため、単一のhome Region内でdeployし、CloudFront WAF/flat-rate planを使いません。従来型の拡張AWS accountは東京 + us-east-1の構成を選べます。詳細は[設計書](docs/architecture/aws-cost-controlled-serverless.md)を参照してください。
+
+### AWSアカウントの月額上限を先に確認
+
+AWS SettingsにSpend limitを設定できるアカウントでは、LifeHub専用projectに月$30を設定してください。Spend limitは上限到達時にprojectのresourceを停止します。これは一部の新しいAWSアカウントでのみ利用でき、既存のAWSアカウントでは表示されない場合があります。Spend limitを設定できない場合、Budgets通知・WAF (利用可能なaccount planの場合)・Lambda concurrency・アプリ内利用枠を組み合わせても、請求額の絶対上限にはなりません。
+
+### 初回deploy
+
+必要なもの: Docker、Node.js 22以降、AWS CLI v2、AWS credentials。標準の`auto` modeはFree Tier APIでAWS新account planを検知し、`LIFEHUB_AWS_REGION`に指定したhome Regionだけを使います。従来型accountでは`LIFEHUB_AWS_MODE=advanced`を選ぶと東京 (`ap-northeast-1`) とCloudFront用の米国東部 (`us-east-1`) を使います。権限として`freetier:GetAccountPlanState`、`rds:DescribeDBClusters`、`rds:DescribeDBEngineVersions`が必要です。advanced modeでCloudFront flat-rate/WAFを有効にする場合は、追加で`pricingplanmanager:ListSubscriptions`が必要です。AuroraやSecrets Manager等の有料resourceが作成されるため、AWSアカウント側のSpend limit/Budgetを確認した後に実行してください。
+
+Rails/JWT secretsは一度生成して安全な場所に保管し、再deploy時にも同じ値を使います。値をGitへcommitしないでください。次の環境変数設定はBashで実行してください（zshの場合は先に`bash`を起動）。
+
+```bash
+openssl rand -hex 32
+# 上のコマンドを別々に2回実行し、結果を安全なsecret managerへ保存する。
+read -r -s -p "Rails master key: " RAILS_MASTER_KEY; printf '\n'
+read -r -s -p "JWT secret: " DEVISE_JWT_SECRET_KEY; printf '\n'
+export RAILS_MASTER_KEY DEVISE_JWT_SECRET_KEY
+# AWS新account plan: AWS Settings > Project > Overview > Additional Info に表示される実際のhome Regionを使う。
+export LIFEHUB_AWS_MODE=single-region
+export LIFEHUB_AWS_REGION="<AWS Settings に表示されたRegion>"
+# 従来型accountを使う場合は上記を advanced / ap-northeast-1 にし、
+# 必要ならaccount eligibilityを確認した上で下記を有効にする。
+# export LIFEHUB_AWS_MODE=advanced
+# export LIFEHUB_AWS_REGION=ap-northeast-1
+# export LIFEHUB_CLOUDFRONT_FREE_PLAN=true
+# 既定1800は月間の異なる5分DB利用区間数 (平均60区間/日)。
+# 静的閲覧は数えないが、認証済みDB APIがこれを超えると翌月まで停止する。
+export LIFEHUB_DB_WINDOW_LIMIT=1800
+# 1800を超える場合はSpend limit設定後に明示opt-inする。
+# export LIFEHUB_ALLOW_DB_WINDOW_LIMIT_ABOVE_DEFAULT=true
+bash infra/bin/deploy.sh
+```
+
+deploy scriptはFrontendを静的exportし、Core stackをdeployしてDB migration Lambdaを実行した後、CloudFront/Edge stackをdeployします。AWS resourceは作成していません。AWS Free planはcreditsを使い切るか6か月が経過すると閉鎖されます。月$30を強く制御したい場合はPaid account planのLifeHub projectでSpend limitを設定します。Spend limitは税抜きでcreditsを計算に含めず、最小値は$20またはAWSの保守的な見積もりの大きい方のため、$30が設定できるかAWS Settingsで確認してください。CDKのS3 bucket、Aurora、Secrets Managerはdata safetyのためretain設定です。CDK stackをdestroyしてもこれらが残って課金される場合があるため、停止時にはRDS/S3/SecretをAWS Consoleで確認して個別に削除する必要があります。
+
+初回ユーザーは公開登録を開けず、IAMで認証したAWS CLIから専用Lambdaを呼び出して作成します。
+
+```bash
+bash infra/bin/create-user.sh
+```
+
+このscriptはemail/nameを通常入力、passwordを非表示で読み取り、短命な一時payloadから`lifehub-production-migrate` Lambdaを実行します。passwordはCloudWatch logに出力しません。Lambda invoke権限が必要です。
+
 ## 構成
 
 ```text
@@ -99,7 +145,7 @@ npm run dev
     └── db/migrate/
 ```
 
-フロントエンドは表示と操作を担当し、Rails API がデータ操作と認証を受け持ちます。資産の時系列記録には `AssetSnapshot`、アップロードファイルの管理には Active Storage を使用します。
+フロントエンドは表示と操作を担当し、Rails API がデータ操作と認証を受け持ちます。資産の時系列記録には `AssetSnapshot` を使います。ファイル本体はローカル環境では Active Storage、AWS環境ではS3へ直接保存し、Rails/PostgreSQLにはmetadataを保存します。
 
 ## API
 
@@ -117,11 +163,13 @@ API のベースパスは `/api/v1` です。
 | PATCH | `/me/password` | パスワード変更 |
 
 ログイン時の JWT は `Authorization: Bearer <token>` 形式で扱います。トークンの保持期間や保存方法は認証設定・クライアント実装に依存します。
+AWS productionでは新規登録を停止しています。
 
 ### 資産管理
 
 | Method | Path | 内容 |
 | --- | --- | --- |
+| GET | `/dashboard` | ダッシュボード用の資産・メモ・ファイル件数 |
 | GET / POST | `/assets` | 資産項目の一覧・作成 |
 | PUT / DELETE | `/assets/:id` | 資産項目の更新・削除 |
 | GET | `/asset_snapshots` | 資産記録の一覧 |
@@ -144,12 +192,17 @@ API のベースパスは `/api/v1` です。
 | Method | Path | 内容 |
 | --- | --- | --- |
 | GET / POST | `/files` | ファイル一覧・アップロード（`multipart/form-data`） |
+| POST | `/files/direct_upload` | AWS: 署名付きS3 uploadを開始（1ファイル10MB以下） |
+| POST | `/files/complete` | AWS: S3 uploadを確認してmetadataを保存 |
+| GET | `/files/:id/download` | 署名付きdownload URLを取得 |
 | DELETE | `/files/:id` | ファイル削除 |
 | DELETE | `/records/assets` | 資産項目・記録の初期化 |
 | DELETE | `/records/memos` | メモの初期化 |
 | DELETE | `/records/files` | ファイルの初期化 |
 
 > 表中の各パスには `/api/v1` を付けてアクセスしてください。初期化 API はデータを削除するため、実行時には注意してください。
+
+AWSの署名upload URLは5分、download URLは15分で期限切れになります。productionではファイルをPDF、画像、CSV、テキスト、Office文書に制限し、1ユーザー50ファイル・合計100MB、署名URL発行10回/日を上限にしています。ローカル環境の`POST /files`は従来のmultipart uploadを使用します。
 
 ## 今後の改善候補
 
