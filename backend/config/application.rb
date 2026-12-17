@@ -2,6 +2,7 @@ require_relative "boot"
 require "rails/all"
 
 Bundler.require(*Rails.groups)
+require "lamby" if ENV["AWS_LAMBDA_FUNCTION_NAME"].present?
 
 module LifehubBackend
   class Application < Rails::Application

@@ -7,8 +7,10 @@ Rails.application.configure do
   config.consider_all_requests_local = false
   config.log_level = :info
   config.log_tags = [:request_id]
+  config.logger = ActiveSupport::Logger.new($stdout)
   config.force_ssl = true
   config.active_storage.service = :amazon
+  config.active_storage.draw_routes = false
   config.active_support.report_deprecations = false
   config.active_record.dump_schema_after_migration = false
 

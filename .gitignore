@@ -1,6 +1,8 @@
 # Dependencies
 node_modules/
 .bundle/
+infra/.deploy-secret
+infra/cdk.out/
 
 # Build outputs
 .next/

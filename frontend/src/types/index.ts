@@ -61,6 +61,13 @@ export interface AssetSnapshotBatchForm {
   }>;
 }
 
+export interface DashboardData {
+  assets: AssetItem[];
+  asset_snapshots: AssetSnapshot[];
+  memos: Memo[];
+  file_count: number;
+}
+
 // ========== Legacy Money ==========
 export type TransactionType = "income" | "expense";
 
@@ -127,9 +134,17 @@ export interface FileItem {
   original_name: string;
   content_type: string;
   byte_size: number;
-  url: string;
+  url?: string | null;
   folder?: string;
   created_at: string;
+}
+
+export interface DirectUploadSession {
+  upload_url: string;
+  upload_fields: Record<string, string>;
+  key: string;
+  original_name: string;
+  content_type: string;
 }
 
 // ========== API ==========

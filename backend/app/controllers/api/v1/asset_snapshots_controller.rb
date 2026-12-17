@@ -42,6 +42,9 @@ module Api
         batch = batch_params
         items = batch[:items].presence || []
 
+        return render_error("一度に登録できる資産項目は100件までです") unless items.is_a?(Array)
+        return render_error("一度に登録できる資産項目は100件までです") if items.length > 100
+
         if items.empty?
           return render_error("記録対象の資産項目がありません")
         end
