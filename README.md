@@ -86,7 +86,7 @@ AWS SettingsにSpend limitを設定できるアカウントでは、LifeHub専�
 
 ### 初回deploy
 
-必要なもの: Docker、Node.js 22以降、AWS CLI v2、AWS credentials。標準の`auto` modeはFree Tier APIでAWS新account planを検知し、`LIFEHUB_AWS_REGION`に指定したhome Regionだけを使います。従来型accountでは`LIFEHUB_AWS_MODE=advanced`を選ぶと東京 (`ap-northeast-1`) とCloudFront用の米国東部 (`us-east-1`) を使います。権限として`freetier:GetAccountPlanState`、`rds:DescribeDBClusters`、`rds:DescribeDBEngineVersions`が必要です。advanced modeでCloudFront flat-rate/WAFを有効にする場合は、追加で`pricingplanmanager:ListSubscriptions`が必要です。AuroraやSecrets Manager等の有料resourceが作成されるため、AWSアカウント側のSpend limit/Budgetを確認した後に実行してください。
+必要なもの: Docker、Node.js 22以降、AWS CLI v2、AWS credentials。標準の`auto` modeはFree Tier APIでAWS新account planを検知し、`LIFEHUB_AWS_REGION`に指定したhome Regionだけを使います。従来型accountでは`LIFEHUB_AWS_MODE=advanced`を選ぶと東京 (`ap-northeast-1`) とCloudFront用の米国東部 (`us-east-1`) を使います。権限として`freetier:GetAccountPlanState`が必要です。advanced modeでCloudFront flat-rate/WAFを有効にする場合は、追加で`pricingplanmanager:ListSubscriptions`が必要です。AuroraやSecrets Manager等の有料resourceが作成されるため、AWSアカウント側のSpend limit/Budgetを確認した後に実行してください。
 
 Rails/JWT secretsは一度生成して安全な場所に保管し、再deploy時にも同じ値を使います。値をGitへcommitしないでください。次の環境変数設定はBashで実行してください（zshの場合は先に`bash`を起動）。
 
