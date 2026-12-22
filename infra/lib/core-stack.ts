@@ -170,6 +170,8 @@ export class CoreStack extends cdk.Stack {
       RAILS_PROTOCOL: "https",
       FRONTEND_ORIGIN: "*",
       RAILS_MASTER_KEY: railsMasterKey.valueAsString,
+      // The repository has no encrypted credentials file, so use this random value as Rails' production signing key too.
+      SECRET_KEY_BASE: railsMasterKey.valueAsString,
       DEVISE_JWT_SECRET_KEY: deviseJwtSecret.valueAsString,
       DB_HOST: database.attrEndpointAddress,
       DB_PORT: "5432",
