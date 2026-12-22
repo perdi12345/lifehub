@@ -26,7 +26,9 @@ export class CoreStack extends cdk.Stack {
     cdk.Tags.of(this).add("Environment", "production");
 
     const vpc = new ec2.Vpc(this, "Vpc", {
-      maxAzs: 2,
+      // Aurora Express moves the cluster into its DB subnet group after creation.
+      // It needs a subnet in every AZ in the Region for that move to complete.
+      maxAzs: 3,
       natGateways: 0,
       subnetConfiguration: [{
         name: "Isolated",
@@ -72,19 +74,15 @@ export class CoreStack extends cdk.Stack {
     });
     databaseCredentials.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
 
-    const auroraEngineVersion = new cdk.CfnParameter(this, "AuroraEngineVersion", {
-      type: "String",
-      allowedPattern: "^16\\..+$",
-      description: "Available Aurora PostgreSQL 16 engine version with Serverless v2 auto-pause support",
-    });
-
     const database = new rds.CfnDBCluster(this, "Database", {
       dbClusterIdentifier: "lifehub-production",
       engine: "aurora-postgresql",
-      engineVersion: auroraEngineVersion.valueAsString,
-      engineMode: "provisioned",
+      // AWS Free Plan requires Aurora PostgreSQL Express configuration.
+      // Explicit VPC settings keep the DB private and reachable from the Lambdas.
+      withExpressConfiguration: true,
       databaseName: "lifehub_production",
       masterUsername: "lifehub",
+      masterUserAuthenticationType: "password",
       masterUserPassword: databaseCredentials.secretValueFromJson("password").unsafeUnwrap(),
       dbSubnetGroupName: databaseSubnetGroup.ref,
       vpcSecurityGroupIds: [databaseSecurityGroup.securityGroupId],
@@ -93,24 +91,17 @@ export class CoreStack extends cdk.Stack {
         maxCapacity: 0.5,
         secondsUntilAutoPause: 300,
       },
-      backupRetentionPeriod: 7,
+      // AWS Free Plan project accounts limit Aurora backup retention to one day.
+      backupRetentionPeriod: 1,
       storageEncrypted: true,
       deletionProtection: true,
       copyTagsToSnapshot: true,
     });
+    // These CloudFormation properties are newer than the installed CDK L1 types.
+    database.addPropertyOverride("EnableVPCNetworking", true);
+    database.addPropertyOverride("EnableInternetAccessGateway", false);
     database.addDependency(databaseSubnetGroup);
     database.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
-
-    const databaseWriter = new rds.CfnDBInstance(this, "DatabaseWriter", {
-      dbInstanceIdentifier: "lifehub-production-writer",
-      dbClusterIdentifier: database.ref,
-      dbInstanceClass: "db.serverless",
-      engine: "aurora-postgresql",
-      dbSubnetGroupName: databaseSubnetGroup.ref,
-      publiclyAccessible: false,
-    });
-    databaseWriter.addDependency(database);
-    databaseWriter.applyRemovalPolicy(cdk.RemovalPolicy.RETAIN);
 
     const fileBucket = new s3.Bucket(this, "FilesBucket", {
       bucketName: `lifehub-files-${cdk.Stack.of(this).account}-${cdk.Stack.of(this).region}`,
