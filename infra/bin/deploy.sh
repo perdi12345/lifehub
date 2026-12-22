@@ -79,39 +79,6 @@ export LIFEHUB_AWS_MODE="$aws_mode"
 export LIFEHUB_AWS_REGION="$core_region"
 echo "LifeHub regional resources: ${core_region}; CloudFront stack: ${edge_region}."
 
-existing_engine_version="$(aws rds describe-db-clusters \
-  --region "$core_region" \
-  --query "DBClusters[?DBClusterIdentifier=='lifehub-production'] | [0].EngineVersion" \
-  --output text)"
-if [[ -n "$existing_engine_version" && "$existing_engine_version" != "None" ]]; then
-  aurora_engine_version="$existing_engine_version"
-  echo "Existing Aurora engine version ${aurora_engine_version} will be preserved."
-else
-  aurora_engine_version="$(aws rds describe-db-engine-versions \
-    --engine aurora-postgresql \
-    --region "$core_region" \
-    --output json | node -e '
-let input = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => { input += chunk; });
-process.stdin.on("end", () => {
-  const versions = JSON.parse(input).DBEngineVersions
-    .filter((version) => version.EngineVersion.startsWith("16.") &&
-      version.ServerlessV2FeaturesSupport?.MinCapacity === 0 &&
-      (!version.Status || version.Status === "available"))
-    .map((version) => version.EngineVersion)
-    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
-  if (versions.length === 0) {
-    console.error("No available Aurora PostgreSQL 16 engine version supports Serverless v2 auto-pause in the selected Region.");
-    process.exitCode = 1;
-    return;
-  }
-  process.stdout.write(versions[versions.length - 1]);
-});
-')"
-  echo "Aurora PostgreSQL ${aurora_engine_version} selected (available in ${core_region} with 0 ACU auto-pause support)."
-fi
-
 db_window_limit="${LIFEHUB_DB_WINDOW_LIMIT:-1800}"
 if ! [[ "$db_window_limit" =~ ^[1-9][0-9]*$ ]]; then
   echo "LIFEHUB_DB_WINDOW_LIMIT must be a positive integer." >&2
@@ -150,7 +117,6 @@ cdk_parameters=(
   --parameters "LifeHubCore:RailsMasterKey=${RAILS_MASTER_KEY}"
   --parameters "LifeHubCore:DeviseJwtSecret=${DEVISE_JWT_SECRET_KEY}"
   --parameters "LifeHubCore:DbWindowLimit=${db_window_limit}"
-  --parameters "LifeHubCore:AuroraEngineVersion=${aurora_engine_version}"
 )
 npx cdk deploy LifeHubCore "${cdk_parameters[@]}"
 

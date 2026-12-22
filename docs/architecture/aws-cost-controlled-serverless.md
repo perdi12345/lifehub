@@ -63,7 +63,7 @@ S3/DynamoDB Gateway VPC endpoints; no NAT Gateway, ALB, RDS Proxy, or reader.
 - CloudFrontのキャッシュ対象は静的ファイルのみ。認証済みAPIの応答・JWT・個人データはCloudFrontでキャッシュしない。
 - S3のWebバケットは非公開にしCloudFront OACのみから読む。ユーザーファイルは別の非公開bucketとし、`pending/` objectはLifecycle ruleで1日後に削除する。
 - LambdaはAuroraと同じVPC内に置く。S3/DynamoDBはGateway Endpointを使う。NAT Gatewayを作らない。
-- DBはAurora Serverless v2のWriter 1台、`MinCapacity=0`、`MaxCapacity=0.5`、`SecondsUntilAutoPause=300`から開始。自動停止対応のAurora PostgreSQL engine versionを選ぶ。Reader、常時稼働RDS Proxy、定期DB health checkは作らない。
+- DBはAurora PostgreSQL Express configurationをVPC内に作成し、自動作成されるServerless writer 1台を使う。`MinCapacity=0`、`MaxCapacity=0.5`、`SecondsUntilAutoPause=300`、backup retention 1日。Free PlanではExpress configurationが必須で、engine versionはAWSの既定値を使う。DB subnet groupはSydney Regionの各AZにsubnetを持たせ、Express configurationからVPCへの移行を完了できるようにする。Reader、常時稼働RDS Proxy、定期DB health checkは作らない。
 - Lambda reserved concurrencyは初期値2〜3。reserved concurrencyは同時DB接続数を抑え、設定自体に追加料金はない。
 - LambdaはRuby 3.3 / Rails 7.2をLamby container runtimeで動かす。初回migrationはVPC内の専用Lambdaからdeploy scriptが一度だけ実行する。
 
@@ -169,7 +169,7 @@ Budgets通知が実際に届く前に急増料金が発生する可能性があ�
 - Lambda外の定期処理、スケジュール実行、外形監視、SQL health probeからDBへ接続しない。
 - RDS Proxyを初期構成に加えない。DB proxyがDB connectionを保持する構成は自動pause条件を阻害し得るうえ、追加料金も生む。
 - DB接続先をpublicにしない。Lambda security groupからAurora security groupの5432/TCPだけ許可する。
-- Aurora auto-pause対応engine version、min 0 ACU、300 secondsをCloudFormation/CDK synth後に確認する。デプロイ後、APIアクセス→接続切断→300秒超→`ServerlessDatabaseCapacity=0`になることを確認する。
+- Aurora Express configuration、VPC networking有効、Internet access gateway無効、min 0 ACU、300 secondsをCloudFormation/CDK synth後に確認する。Express configurationはengine versionを個別指定できない。デプロイ後、APIアクセス→接続切断→300秒超→`ServerlessDatabaseCapacity=0`になることを確認する。
 - Pause中の最初のqueryは遅延またはtimeoutの可能性がある。Queryは1回retryし、API Gateway/Lambdaの502/504はフロントで再開中の案内と手動再試行を表示する。dashboard、memos、filesにエラー表示を加えた。短い間隔の自動連打はしない。
 
 ## 9. 概算料金とquota初期値
@@ -224,7 +224,7 @@ AWS SettingsでLifeHub専用projectを作成できるPaid Planなら、月額Spe
 2. AWS SettingsでSpend limitを設定できるか確認する。Paid PlanならLifeHub projectに希望する上限を設定し、「Pause top cost drivers」も検討する。最低設定額またはAWSの見積もりが$30を超える場合、Spend limitでは月$30を保証できない。使えないaccountではBudgets通知は硬い上限にならないため、Auroraを使わない設計へ変えるか、$30の保証がないことを受け入れる。
 3. deploy scriptの`auto` modeはAWS Free Tier APIからaccount planを取得する。新AWS `FREE`/`PAID` project accountならAWS Settingsのproject home Regionを`LIFEHUB_AWS_REGION`に設定し、単一Region + CloudFront PAYG + WAFなしを使う。従来型accountは`LIFEHUB_AWS_MODE=advanced`を明示し、東京 + us-east-1でdeployする。CloudFront Free flat-rate + WAFはadvanced accountでeligibilityを確認した場合だけopt-inする。
 4. `RAILS_MASTER_KEY`と`DEVISE_JWT_SECRET_KEY`を環境変数で用意し、`infra/bin/deploy.sh`を実行する。secret値をshell historyやGitへ保存しない。
-5. scriptは選択したRegionでAurora PostgreSQL 16系のうち、現在利用可能かつ0 ACU auto-pauseに対応するengine versionをRDS APIから選ぶ。その後Next static exportをbuildし、CoreとEdgeの各RegionをCDK bootstrap、LifeHubCoreをdeploy、migration Lambdaを実行し、最後にLifeHubEdgeをdeployする。既定1,800 slotを超える値は、Spend limit設定後に`LIFEHUB_ALLOW_DB_WINDOW_LIMIT_ABOVE_DEFAULT=true`を明示しないとdeployを拒否する。静的buildはGoogle Fontsへの接続を必要としない。
+5. scriptはNext static exportをbuildし、CoreとEdgeの各RegionをCDK bootstrap、LifeHubCoreをdeploy、migration Lambdaを実行し、最後にLifeHubEdgeをdeployする。AuroraはExpress configurationで作成し、AWSの既定engine versionを使う。既定1,800 slotを超える値は、Spend limit設定後に`LIFEHUB_ALLOW_DB_WINDOW_LIMIT_ABOVE_DEFAULT=true`を明示しないとdeployを拒否する。静的buildはGoogle Fontsへの接続を必要としない。
 6. CDK deploy前に`npm ci`とTS build、frontend buildが通ることを確認する。DB変更は既存APIとの互換を保つexpand/contract migrationにする。
 7. AWSへdeployした後、CloudFront Free flat-rate + WAFをopt-inしたadvanced modeではWAF/API throttle、それ以外ではAPI throttle、DB-window gate、JWT、file upload/downloadを確認する。Auroraが300秒アイドル後に0 ACUへ戻ることをCloudWatch/RDS metricで確認する。
 8. AWS Budgets通知、CloudWatch alarm、月次slot枠、Spend limitを見直す。BudgetとalarmはこのCDK codeでは作成されない。
