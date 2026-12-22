@@ -6,6 +6,10 @@ module MigrationHandler
     return create_user!(event) if event["operation"] == "create_user"
 
     Rails.application.load_tasks
+    create_database = Rake::Task["db:create"]
+    create_database.reenable
+    create_database.invoke
+
     task = Rake::Task["db:migrate"]
     task.reenable
     task.invoke
