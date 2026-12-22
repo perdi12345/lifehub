@@ -31,6 +31,26 @@ function buildApiBaseUrl() {
 const API_BASE_URL = buildApiBaseUrl();
 let isRedirectingForUnauthorized = false;
 
+function localizeApiMessage(message: string) {
+  const normalized = message.trim().replace(/\.$/, "");
+  const exact: Record<string, string> = {
+    "Invalid Email or password": "メールアドレスまたはパスワードが正しくありません",
+    "Email has already been taken": "このメールアドレスは既に登録されています",
+    "Email can't be blank": "メールアドレスを入力してください",
+    "Email is invalid": "メールアドレスの形式が正しくありません",
+    "Password can't be blank": "パスワードを入力してください",
+    "Password confirmation doesn't match Password": "パスワードが一致しません",
+    "Name can't be blank": "名前を入力してください",
+  };
+
+  if (exact[normalized]) return exact[normalized];
+
+  const shortPassword = normalized.match(/^Password is too short \(minimum is (\d+) characters?\)$/i);
+  if (shortPassword) return `パスワードは${shortPassword[1]}文字以上で入力してください`;
+
+  return message;
+}
+
 const api = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json" },
@@ -71,6 +91,10 @@ api.interceptors.response.use(
 
 export function getApiErrorMessage(error: unknown, fallback = "保存に失敗しました") {
   if (axios.isAxiosError(error)) {
+    if (!error.response) {
+      return "サーバーに接続できません。通信環境を確認して、もう一度お試しください。";
+    }
+
     if (error.response?.status === 502 || error.response?.status === 504) {
       return "データベースを再開中の可能性があります。少し待ってから再試行してください。";
     }
@@ -78,20 +102,18 @@ export function getApiErrorMessage(error: unknown, fallback = "保存に失敗�
     const data = error.response?.data;
 
     if (typeof data?.error === "string") {
-      return data.error;
+      return localizeApiMessage(data.error);
     }
 
     if (Array.isArray(data?.errors) && data.errors.length > 0) {
-      return data.errors.join(", ");
+      return data.errors.map((message: unknown) => localizeApiMessage(String(message))).join("、");
     }
 
     if (typeof data?.message === "string") {
-      return data.message;
+      return localizeApiMessage(data.message);
     }
-  }
 
-  if (error instanceof Error && error.message) {
-    return error.message;
+    return fallback;
   }
 
   return fallback;

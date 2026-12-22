@@ -1,14 +1,10 @@
-"use client";
+import TutorialLanding from "@/components/tutorial/TutorialLanding";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+export const metadata = {
+  title: "LifeHub — 暮らしの記録を、ひとつに",
+  description: "資産・メモ・ファイルをまとめて管理できる、あなたの生活ダッシュボード。",
+};
 
 export default function Home() {
-  const router = useRouter();
-
-  useEffect(() => {
-    router.replace("/tutorial");
-  }, [router]);
-
-  return <div className="p-6 text-sm text-slate-500">LifeHubを開いています...</div>;
+  return <TutorialLanding />;
 }

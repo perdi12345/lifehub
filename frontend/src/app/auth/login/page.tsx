@@ -60,12 +60,12 @@ export default function LoginPage() {
             )}
             <div>
               <label className="label">メールアドレス</label>
-              <input className="input" type="email" placeholder="you@example.com" {...register("email")} />
+              <input className="input" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} placeholder="you@example.com" aria-invalid={Boolean(errors.email)} {...register("email")} />
               {errors.email && <p className="text-xs text-red-500 mt-1">{errors.email.message}</p>}
             </div>
             <div>
               <label className="label">パスワード</label>
-              <input className="input" type="password" placeholder="••••••••" {...register("password")} />
+              <input className="input" type="password" autoComplete="current-password" placeholder="パスワードを入力" aria-invalid={Boolean(errors.password)} {...register("password")} />
               {errors.password && <p className="text-xs text-red-500 mt-1">{errors.password.message}</p>}
             </div>
             <button type="submit" disabled={isSubmitting} className="btn-primary w-full justify-center mt-2">

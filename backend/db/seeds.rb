@@ -1,9 +1,17 @@
 # dev seed data
 if Rails.env.development?
-  user = User.find_or_create_by!(email: "test@example.com") do |u|
-    u.name     = "テストユーザー"
-    u.password = "password"
-    u.jti      = SecureRandom.uuid
+  user = User.find_or_initialize_by(email: "test@example.com")
+  seed_password = nil
+
+  # Rotate the old, publicly known development password instead of reusing it.
+  if user.new_record? || user.valid_password?("password")
+    seed_password = SecureRandom.base58(24)
+    user.assign_attributes(
+      name: "テストユーザー",
+      password: seed_password,
+      jti: SecureRandom.uuid
+    )
+    user.save!
   end
 
   unless user.asset_items.any?
@@ -39,5 +47,6 @@ if Rails.env.development?
     user.memos.create!(title: "買い物リスト",   content: "牛乳、卵、パン",       tags: ["日常"])
   end
 
-  puts "Seed done. email: test@example.com / password: password"
+  puts "Seed done. email: test@example.com"
+  puts "Temporary password (save it now): #{seed_password}" if seed_password
 end
