@@ -179,7 +179,7 @@ GEM
       rack (>= 3.0.0)
     language_server-protocol (3.17.0.5)
     lint_roller (1.1.0)
-    logger (1.7.0)
+    logger (1.6.0)
     loofah (2.25.1)
       crass (~> 1.0.2)
       nokogiri (>= 1.12.0)
@@ -381,6 +381,7 @@ DEPENDENCIES
   image_processing (~> 1.2)
   jsonapi-serializer
   lamby (= 7.0.0)
+  logger (= 1.6.0)
   pg (~> 1.5)
   puma (>= 5.0)
   rack-cors

@@ -3,6 +3,8 @@ source "https://rubygems.org"
 ruby "3.3.0"
 
 gem "rails", "~> 7.2.0"
+# The Ruby 3.3 Lambda runtime loads its default logger before Bundler setup.
+gem "logger", "1.6.0"
 gem "pg", "~> 1.5"
 gem "puma", ">= 5.0"
 gem "bootsnap", require: false

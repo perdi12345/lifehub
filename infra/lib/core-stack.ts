@@ -92,7 +92,6 @@ export class CoreStack extends cdk.Stack {
       },
       // AWS Free Plan project accounts limit Aurora backup retention to one day.
       backupRetentionPeriod: 1,
-      storageEncrypted: true,
       deletionProtection: true,
       copyTagsToSnapshot: true,
     });
@@ -197,7 +196,6 @@ export class CoreStack extends cdk.Stack {
       architecture: lambda.Architecture.ARM_64,
       memorySize: 1024,
       timeout: cdk.Duration.seconds(30),
-      reservedConcurrentExecutions: 3,
       logGroup: apiLogGroup,
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },
@@ -228,7 +226,6 @@ export class CoreStack extends cdk.Stack {
       architecture: lambda.Architecture.ARM_64,
       memorySize: 1024,
       timeout: cdk.Duration.minutes(15),
-      reservedConcurrentExecutions: 1,
       logGroup: migrationLogGroup,
       vpc,
       vpcSubnets: { subnetType: ec2.SubnetType.PRIVATE_ISOLATED },

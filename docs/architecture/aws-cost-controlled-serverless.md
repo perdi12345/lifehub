@@ -35,7 +35,7 @@ LifeHubを転職活動中は最大で約100訪問/日、終了後はほぼ自分
 ### Rails API / DB
 
 - 通常APIは`ApplicationController`で`authenticate_user!`を実行し、JWTのユーザーをDBから特定する。認証済みの読み取りでもDB接続は必要。
-- production DB poolを1、Lambda予約同時実行数を3にした。各Lambda request完了時に接続poolを切断する。
+- production DB poolを1にする。AWS新規アカウントのLambda quotaを考慮してfunction-level reserved concurrencyは設定しない。各Lambda request完了時に接続poolを切断する。
 - Devise JWTは7日有効で、`jti`による失効状態をDBに保存する。ログアウトも失効APIを呼ぶ。
 - Railsの`/up`はDBを呼ばない簡易応答。ただし外部監視から常時Lambdaを呼ぶ必要はない。将来ヘルスチェックを追加する場合もDB queryはさせない。
 - AWS Filesは短命な署名付きS3 POSTで本体を直接転送し、Railsは所有者・metadata・quotaをDBに保存する。ローカル開発はActive Storage multipartを維持する。
@@ -63,11 +63,11 @@ S3/DynamoDB Gateway VPC endpoints; no NAT Gateway, ALB, RDS Proxy, or reader.
 - CloudFrontのキャッシュ対象は静的ファイルのみ。認証済みAPIの応答・JWT・個人データはCloudFrontでキャッシュしない。
 - S3のWebバケットは非公開にしCloudFront OACのみから読む。ユーザーファイルは別の非公開bucketとし、`pending/` objectはLifecycle ruleで1日後に削除する。
 - LambdaはAuroraと同じVPC内に置く。S3/DynamoDBはGateway Endpointを使う。NAT Gatewayを作らない。
-- DBはAurora PostgreSQL Express configurationをVPC内に作成し、自動作成されるServerless writer 1台を使う。`MinCapacity=0`、`MaxCapacity=1.0`、`SecondsUntilAutoPause=300`、backup retention 1日。Free PlanではExpress configurationが必須で、engine versionはAWSの既定値を使う。Express configurationは初期DB名を指定できないため、初期DB `postgres` に接続してmigration Lambdaが`lifehub_production`を作成してからmigrationを行う。DB subnet groupはSydney Regionの各AZにsubnetを持たせ、Express configurationからVPCへの移行を完了できるようにする。Reader、常時稼働RDS Proxy、定期DB health checkは作らない。
-- Lambda reserved concurrencyは初期値2〜3。reserved concurrencyは同時DB接続数を抑え、設定自体に追加料金はない。
+- DBはAurora PostgreSQL Express configurationをVPC内に作成し、自動作成されるServerless writer 1台を使う。`MinCapacity=0`、`MaxCapacity=1.0`、`SecondsUntilAutoPause=300`、backup retention 1日。Express configurationではAWS/RDS service-owned keyによるstorage encryptionが自動設定されるため、`StorageEncrypted`やcustomer KMS keyは指定しない。Free PlanではExpress configurationが必須で、engine versionはAWSの既定値を使う。Express configurationは初期DB名を指定できないため、初期DB `postgres` に接続してmigration Lambdaが`lifehub_production`を作成してからmigrationを行う。DB subnet groupはSydney Regionの各AZにsubnetを持たせ、Express configurationからVPCへの移行を完了できるようにする。Reader、常時稼働RDS Proxy、定期DB health checkは作らない。
+- Lambda function-level reserved concurrencyは設定しない。AWSアカウントには未予約枠を少なくとも10残す必要があり、低いアカウントquotaで予約数2〜3を指定するとfunction作成が拒否される。入口はAPI Gateway throttle、DB接続数はpool=1とDB window gateで抑える。
 - LambdaはRuby 3.3 / Rails 7.2をLamby container runtimeで動かす。初回migrationはVPC内の専用Lambdaからdeploy scriptが一度だけ実行する。
 
-新AWS account plan (`FREE`/`PAID`) はproject home Regionの外にregional resourceを作れず、CloudFront + WAFのようなus-east-1を要するcross-Region featureも使えない。deploy scriptはそのaccount planを検知し、全regional resourceとCloudFront stackをhome Regionに置く単一Region構成を使う。このmodeはCloudFront PAYG + WAFなしで、API Gateway throttle、Lambda予約同時実行数、DB window gateが主な抑制策になる。CloudFront Free flat-rate plan/WAFは適用しない。従来型のadvanced accountでは東京にCore、us-east-1にEdgeを作るmulti-Region構成を使え、eligibilityを確認した場合にだけCloudFront Free flat-rate + WAFをopt-inできる。[AWS project Region / CloudFront WAF restrictions](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html)、[supported services and cross-Region restrictions](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html)、[CloudFront flat-rate plan eligibility and included features](https://docs.aws.amazon.com/us_en/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html)
+新AWS account plan (`FREE`/`PAID`) はproject home Regionの外にregional resourceを作れず、CloudFront + WAFのようなus-east-1を要するcross-Region featureも使えない。deploy scriptはそのaccount planを検知し、全regional resourceとCloudFront stackをhome Regionに置く単一Region構成を使う。このmodeはCloudFront PAYG + WAFなしで、API Gateway throttleとDB window gateが主な抑制策になる。CloudFront Free flat-rate plan/WAFは適用しない。従来型のadvanced accountでは東京にCore、us-east-1にEdgeを作るmulti-Region構成を使え、eligibilityを確認した場合にだけCloudFront Free flat-rate + WAFをopt-inできる。[AWS project Region / CloudFront WAF restrictions](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html)、[supported services and cross-Region restrictions](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html)、[CloudFront flat-rate plan eligibility and included features](https://docs.aws.amazon.com/us_en/AmazonCloudFront/latest/DeveloperGuide/flat-rate-pricing-plan.html)
 
 AWSの現行home Region対応表では、日本の連絡先住所はAsia Pacific (Sydney) (`ap-southeast-2`)に割り当てられる。新しいProject accountで東京Regionを前提にせず、deploy前にAWS Settingsで実際のhome Regionを確認する。東京Regionが必要なら、advanced signup/feature activationの可否を確認する。home Regionの違いはレイテンシーと各サービスの料金試算にも影響する。[AWS project Region assignments](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html)
 
@@ -119,19 +119,19 @@ API Gateway throttlingとWAF rate ruleだけでは厳密な月額制限になら
 
 - advanced accountでCloudFront Free flat-rateを利用する場合、WAFに全API経路のIP単位rate-based ruleを設定し、loginとファイルupload startは個別に厳しく制限する。新AWS project accountの単一Region modeにはWAFがないため、API Gateway throttleとDB window gateが主な抑制策になる。公開登録はproductionで停止する。
 - API Gateway HTTP APIのstage/route throttleを低めのrateとburstで設定。まずrate 5 req/sec、burst 10程度を試験値とし、通常利用で429にならないか確認して調整する。
-- Lambda reserved concurrency 2〜3、timeout 30秒程度、DB pool 1を初期値にする。高い負荷はスロットルし、Aurora接続数を限定する。
+- Lambda reserved concurrencyは設定せず、API Gateway throttle 5 req/sec・burst 10程度、timeout 30秒、DB pool 1を初期値にする。Lambda account quotaを使い切った場合はLambda側でもthrottleされる。
 - CloudFrontからのorigin共有ヘッダーがないAPI Gateway直接呼び出しはLambdaのDB接続前に拒否する。共有ヘッダーだけに認証を頼らず、ユーザーAPIはJWT認証を維持する。
 - production API request bodyを1MB、一括スナップショットを100件、メモ検索語を200文字、S3 uploadを10MB以下に制限する。無制限の一括更新は受け付けない。読み取り一覧は現在ページネーションしていないため、データが増えたら追加で上限を設ける。
 - 未知のroute/HTTP method、productionの旧multipart upload、停止中の登録はDB gateより前に拒否する。通常APIのJWT検証にはDB接続が必要。
 - APIレスポンスの無限retryを避ける。429/503をクライアントで自動連打しない。
 
-AWS WAF rate ruleはIP等の集約キーで高頻度リクエストを抑えるが、正確な回数上限を保証する機能ではない。[WAF rate rule caveat](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html) API Gateway throttleもbest effortであり、確実な月間request上限ではない。[HTTP API throttling](https://docs.aws.amazon.com/us_en/apigateway/latest/developerguide/http-api-throttling.html) Lambda reserved concurrencyは実行数の上限として使えるが、API Gateway等の呼び出し料金を0にする機能ではない。[Lambda reserved concurrency](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)
+AWS WAF rate ruleはIP等の集約キーで高頻度リクエストを抑えるが、正確な回数上限を保証する機能ではない。[WAF rate rule caveat](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html) API Gateway throttleもbest effortであり、確実な月間request上限ではない。[HTTP API throttling](https://docs.aws.amazon.com/us_en/apigateway/latest/developerguide/http-api-throttling.html) Lambda reserved concurrencyは実行数上限に使える一方、アカウントquotaから予約分を差し引くため、AWSは10以上の未予約枠を要求する。この新規アカウントでは予約設定を外す。[Lambda reserved concurrency quotas](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)
 
 ### 監視と緊急遮断
 
 - AWS Budgetsは実費$10、$20、$25、予測$25でメール/SNS通知する。CDK stackはbudgetを作らない。Billingデータ反映は遅れるので、リアルタイム遮断装置として扱わない。
 - CloudWatch alarm: `ServerlessDatabaseCapacity`が0より大きい状態が想定外に続く、Lambda throttles/errorsが増える、DynamoDB slot上限が近づく、API 4xx/5xxが急増する場合に通知。
-- 緊急遮断手順を運用runbookに記載: API Gateway routeをdisable、またはLambda reserved concurrencyを0へ変更し、DBを必要とする新規requestを止める。reserved concurrency 0は関数の処理を止める機能として提供される。
+- 緊急遮断手順を運用runbookに記載: API Gateway routeをdisableし、DBを必要とする新規requestを止める。
 - 月次DB利用枠を自動でリセットする日時とタイムゾーンはUTCで固定し、画面/通知ではJSTで表示する。
 - CloudWatch Logs保持期間を7日。ログ本文にJWT、個人資産、メモ本文、署名付きS3 URLを記録しない。
 
@@ -165,7 +165,7 @@ Budgets通知が実際に届く前に急増料金が発生する可能性があ�
 ## 8. Auroraの停止を邪魔しない実装要件
 
 - API/migration Lambdaの各request/operation完了後にActive Recordの全connectionを確実にclose/disconnectする。Lambda環境のfreeze/thawでpool接続が残る構成を禁止する。
-- `RAILS_MAX_THREADS=1`、DB pool=1を起点にし、reserved concurrencyと接続数を一致させる。Rails/Puma/Web Adapterのworker/thread数を必要最小限にする。
+- `RAILS_MAX_THREADS=1`、DB pool=1を起点にする。Lambda reserved concurrencyはAWS新規アカウントのquota制約で設定せず、API Gateway throttleとDB gateを使う。Rails/Puma/Web Adapterのworker/thread数を必要最小限にする。
 - Lambda外の定期処理、スケジュール実行、外形監視、SQL health probeからDBへ接続しない。
 - RDS Proxyを初期構成に加えない。DB proxyがDB connectionを保持する構成は自動pause条件を阻害し得るうえ、追加料金も生む。
 - DB接続先をpublicにしない。Lambda security groupからAurora security groupの5432/TCPだけ許可する。
@@ -214,7 +214,7 @@ AWS SettingsでLifeHub専用projectを作成できるPaid Planなら、月額Spe
 - S3転送、既存AWSリソース、CloudWatch Logs、税、リージョン単価/価格変更等はDB slot countだけでは制御しない。
 - 分散攻撃はIP単位rate ruleを回避し、許可枠を先に使い切って正規ユーザーの利用を止められる。これは「クレジット防衛を優先してサイトを閉じる」fail-closedの動作。
 
-本番開始前に、AWS Spend limitが設定できるか確認する。利用できない場合はBudgets通知とCloudWatch監視を追加し、緊急停止runbookを用意する。Budgets、WAF、API throttle、reserved concurrency、月次slotのいずれも、アカウント総請求額を単独で完全保証する装置ではない。絶対上限が必要ならSpend limitを必須条件にし、利用できないAWS accountではdeployしない判断が最も安全。
+本番開始前に、AWS Spend limitが設定できるか確認する。利用できない場合はBudgets通知とCloudWatch監視を追加し、緊急停止runbookを用意する。Budgets、WAF、API throttle、Lambda account concurrency、月次slotのいずれも、アカウント総請求額を単独で完全保証する装置ではない。絶対上限が必要ならSpend limitを必須条件にし、利用できないAWS accountではdeployしない判断が最も安全。
 
 ## 11. 実装状態とAWSへの初回deploy
 
