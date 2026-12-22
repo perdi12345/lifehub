@@ -1,6 +1,7 @@
 require "aws-sdk-dynamodb"
 
 class MonthlyDbWindowLimiter
+  # Aws::DynamoDB::Client accepts native Ruby attribute values and encodes them for DynamoDB.
   WINDOW_SECONDS = 300
   TTL_SECONDS = 90 * 24 * 60 * 60
   UPLOADS_PER_USER_PER_DAY = 10
@@ -32,8 +33,8 @@ class MonthlyDbWindowLimiter
     @client.update_item(
       table_name: @table_name,
       key: {
-        "pk" => { "S" => "UPLOAD##{user_id}##{date}" },
-        "sk" => { "S" => "COUNT" },
+        "pk" => "UPLOAD##{user_id}##{date}",
+        "sk" => "COUNT",
       },
       update_expression: "SET #expires_at = :expires_at ADD #used :one",
       condition_expression: "attribute_not_exists(#used) OR #used < :limit",
@@ -42,9 +43,9 @@ class MonthlyDbWindowLimiter
         "#used" => "used",
       },
       expression_attribute_values: {
-        ":expires_at" => { "N" => expires_at.to_s },
-        ":one" => { "N" => "1" },
-        ":limit" => { "N" => UPLOADS_PER_USER_PER_DAY.to_s },
+        ":expires_at" => expires_at,
+        ":one" => 1,
+        ":limit" => UPLOADS_PER_USER_PER_DAY,
       },
     )
 
@@ -59,8 +60,8 @@ class MonthlyDbWindowLimiter
     @client.get_item(
       table_name: @table_name,
       key: {
-        "pk" => { "S" => partition_key },
-        "sk" => { "S" => sort_key },
+        "pk" => partition_key,
+        "sk" => sort_key,
       },
       consistent_read: true
     ).item.present?
@@ -77,9 +78,9 @@ class MonthlyDbWindowLimiter
             put: {
               table_name: @table_name,
               item: {
-                "pk" => { "S" => partition_key },
-                "sk" => { "S" => window_key },
-                "expires_at" => { "N" => expires_at.to_s },
+                "pk" => partition_key,
+                "sk" => window_key,
+                "expires_at" => expires_at,
               },
               condition_expression: "attribute_not_exists(#pk)",
               expression_attribute_names: { "#pk" => "pk" },
@@ -89,8 +90,8 @@ class MonthlyDbWindowLimiter
             update: {
               table_name: @table_name,
               key: {
-                "pk" => { "S" => partition_key },
-                "sk" => { "S" => "COUNT" },
+                "pk" => partition_key,
+                "sk" => "COUNT",
               },
               update_expression: "SET #expires_at = :expires_at ADD #used :one",
               condition_expression: "attribute_not_exists(#used) OR #used < :limit",
@@ -99,9 +100,9 @@ class MonthlyDbWindowLimiter
                 "#used" => "used",
               },
               expression_attribute_values: {
-                ":expires_at" => { "N" => expires_at.to_s },
-                ":one" => { "N" => "1" },
-                ":limit" => { "N" => @limit.to_s },
+                ":expires_at" => expires_at,
+                ":one" => 1,
+                ":limit" => @limit,
               },
             },
           },
@@ -115,12 +116,12 @@ class MonthlyDbWindowLimiter
       item = @client.get_item(
         table_name: @table_name,
         key: {
-          "pk" => { "S" => partition_key },
-          "sk" => { "S" => "COUNT" },
+          "pk" => partition_key,
+          "sk" => "COUNT",
         },
         consistent_read: true
       ).item
-      count = item&.dig("used", "N").to_i
+      count = (item&.dig("used") || 0).to_i
 
       raise LimitExceeded if count >= @limit
 
