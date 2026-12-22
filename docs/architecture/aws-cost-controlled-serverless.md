@@ -117,12 +117,12 @@ API Gateway throttlingとWAF rate ruleだけでは厳密な月額制限になら
 
 ### エッジとAPI
 
-- advanced accountでCloudFront Free flat-rateを利用する場合、WAFに全API経路のIP単位rate-based ruleを設定し、loginとファイルupload startは個別に厳しく制限する。新AWS project accountの単一Region modeにはWAFがないため、API Gateway throttleとDB window gateが主な抑制策になる。公開登録はproductionで停止する。
+- advanced accountでCloudFront Free flat-rateを利用する場合、WAFに全API経路のIP単位rate-based ruleを設定し、loginとファイルupload startは個別に厳しく制限する。新AWS project accountの単一Region modeにはWAFがないため、API Gateway throttleとDB window gateが主な抑制策になる。公開登録はproductionで有効にし、登録リクエストもAPI Gateway throttleと月間DB利用枠の対象にする。
 - API Gateway HTTP APIのstage/route throttleを低めのrateとburstで設定。まずrate 5 req/sec、burst 10程度を試験値とし、通常利用で429にならないか確認して調整する。
 - Lambda reserved concurrencyは設定せず、API Gateway throttle 5 req/sec・burst 10程度、timeout 30秒、DB pool 1を初期値にする。Lambda account quotaを使い切った場合はLambda側でもthrottleされる。
 - CloudFrontからのorigin共有ヘッダーがないAPI Gateway直接呼び出しはLambdaのDB接続前に拒否する。共有ヘッダーだけに認証を頼らず、ユーザーAPIはJWT認証を維持する。
 - production API request bodyを1MB、一括スナップショットを100件、メモ検索語を200文字、S3 uploadを10MB以下に制限する。無制限の一括更新は受け付けない。読み取り一覧は現在ページネーションしていないため、データが増えたら追加で上限を設ける。
-- 未知のroute/HTTP method、productionの旧multipart upload、停止中の登録はDB gateより前に拒否する。通常APIのJWT検証にはDB接続が必要。
+- 未知のroute/HTTP methodとproductionの旧multipart uploadはDB gateより前に拒否する。登録は月間DB利用枠のgateを通す。通常APIのJWT検証にはDB接続が必要。
 - APIレスポンスの無限retryを避ける。429/503をクライアントで自動連打しない。
 
 AWS WAF rate ruleはIP等の集約キーで高頻度リクエストを抑えるが、正確な回数上限を保証する機能ではない。[WAF rate rule caveat](https://docs.aws.amazon.com/waf/latest/developerguide/waf-rule-statement-type-rate-based-caveats.html) API Gateway throttleもbest effortであり、確実な月間request上限ではない。[HTTP API throttling](https://docs.aws.amazon.com/us_en/apigateway/latest/developerguide/http-api-throttling.html) Lambda reserved concurrencyは実行数上限に使える一方、アカウントquotaから予約分を差し引くため、AWSは10以上の未予約枠を要求する。この新規アカウントでは予約設定を外す。[Lambda reserved concurrency quotas](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html)
@@ -148,7 +148,7 @@ Budgets通知が実際に届く前に急増料金が発生する可能性があ�
 
 ### 第二優先: 公開面・不要APIを減らす
 
-- 新規ユーザー登録はproductionで停止し、必要なアカウントは管理者が一度だけ作成する。developmentでは既存登録画面を使える。
+- 新規ユーザー登録はproductionとdevelopmentの両方で有効にする。公開登録のDB負荷はAPI Gateway throttleと月間DB利用枠で抑制する。
 - ログアウトはブラウザーのtoken/user cacheを消すだけに変更する案を検討する。サーバーのJWT失効を捨てると、盗難済みtokenが最大7日有効になるため、JWT寿命を短くする（例: 1〜8時間）かHttpOnly cookie/refresh tokenに置き換える。これは明確なセキュリティ低下なので合意後に実施する。
 - 現在のUIで使われていない旧`transactions` API/model/tableとreset対象を廃止候補にする。削除前に本番データ移行・バックアップを確認し、tableはmigrationで削除する。既存テーブルをschema.rb手編集で消さない。
 - テーマ、文字サイズ、最近の操作履歴はすでにブラウザー保存なのでDBへ移さない。
@@ -236,7 +236,7 @@ frontendのproduction static exportは完了している。今回のAWS deploy a
 ### 実装対象
 
 - Frontend: conditional static export、client-side auth guard、Query caching、Dashboard API consolidation、memo debounce、S3 presigned POST/download UI.
-- Rails: DDB monthly DB-window gate、unknown route pre-rejection、Lambda request後connection cleanup、production registration/multipart/ActiveStorage route disable、S3 direct file metadata endpoints、DB migration handler.
+- Rails: DDB monthly DB-window gate、unknown route pre-rejection、Lambda request後connection cleanup、production multipart/ActiveStorage route disable、S3 direct file metadata endpoints、DB migration handler. 公開登録はAPI Gateway throttleとDB window gateにより制限する。
 - Infra: private S3 frontend + OAC、アカウント種別に応じたCloudFront Free plan/WAFまたはPAYG、API Gateway HTTP API、Rails/migration Lambdas、isolated VPC、Aurora min0/max0.5/300s、DynamoDB window table、Gateway VPC endpoints、secrets, log retention.
 - 対象外: AWS resourceの作成、AWS Budget/Spend limitのアカウント設定、既存`transactions` model/tableの削除、GitHub Actions deploy。
 
