@@ -57,12 +57,12 @@ export default function MemosPage() {
   };
 
   return (
-    <div className="flex flex-1 flex-col gap-4 lg:min-h-0 lg:flex-row lg:gap-6">
-      <div className="flex w-full shrink-0 flex-col gap-4 lg:min-h-0 lg:w-80">
-        <div className="card flex flex-col gap-4 lg:min-h-0">
+    <div className="flex flex-1 flex-col gap-4 xl:min-h-0 xl:flex-row xl:gap-6">
+      <div className="flex w-full shrink-0 flex-col gap-4 xl:min-h-0 xl:w-80">
+        <div className="card flex flex-col gap-4 xl:min-h-0">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-xl font-display font-bold text-slate-900 dark:text-slate-50 sm:text-2xl lg:text-xl">メモ</h1>
+              <h1 className="text-xl font-display font-bold text-slate-900 dark:text-slate-50 sm:text-2xl xl:text-xl">メモ</h1>
               <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">検索・整理しながらすばやく編集</p>
             </div>
             <button
@@ -92,7 +92,7 @@ export default function MemosPage() {
             </div>
           )}
 
-          <div className="space-y-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1">
+          <div className="space-y-2 xl:min-h-0 xl:flex-1 xl:overflow-y-auto xl:pr-1">
             {isLoading ? (
               Array.from({ length: 4 }).map((_, i) => <div key={i} className="card h-20 animate-pulse p-4" />)
             ) : (
@@ -132,7 +132,7 @@ export default function MemosPage() {
         </div>
       </div>
 
-      <div className="min-w-0 flex-1 lg:min-h-0">
+      <div className="min-w-0 flex-1 xl:min-h-0">
         {(creating || selected) ? (
           <MemoEditor
             memo={selected ?? undefined}
@@ -144,7 +144,7 @@ export default function MemosPage() {
             }}
           />
         ) : (
-          <div className="card flex min-h-[280px] items-center justify-center text-slate-400 dark:text-slate-500 lg:h-full">
+          <div className="card flex min-h-[280px] items-center justify-center text-slate-400 dark:text-slate-500 xl:h-full">
             <div className="text-center">
               <p className="text-lg font-medium text-slate-700 dark:text-slate-200">メモを選択または新規作成</p>
               <p className="mt-1 text-sm">一覧から選ぶか「新規」をタップしてください</p>

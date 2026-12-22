@@ -117,13 +117,13 @@ export default function FilesPage() {
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {Array.from({ length: 6 }).map((_, i) => <div key={i} className="card h-24 animate-pulse" />)}
         </div>
       ) : files.length === 0 ? (
         <p className="py-8 text-center text-sm text-slate-400 dark:text-slate-500">ファイルがありません</p>
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {files.map((f: FileItem) => (
             <div key={f.id} className="card hover:shadow-card-hover transition-shadow group">
               <div className="flex items-start gap-3">

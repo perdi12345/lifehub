@@ -10,6 +10,7 @@ import {
   Settings,
   ChevronRight,
   X,
+  Boxes,
 } from "lucide-react";
 
 const navItems = [
@@ -36,12 +37,18 @@ export default function Sidebar({ open, onClose }: Props) {
         }`}
       />
       <aside
+        id="app-sidebar"
         className={`fixed inset-y-0 left-0 z-50 flex h-full w-72 max-w-[85vw] flex-col border-r border-slate-100 bg-white transition-transform duration-200 dark:border-slate-800 dark:bg-slate-950 lg:static lg:z-auto lg:w-60 lg:max-w-none lg:translate-x-0 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5 dark:border-slate-800 sm:px-6">
-          <span className="font-display text-xl font-bold text-brand-600">LifeHub</span>
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-8 place-items-center rounded-lg bg-brand-400 text-slate-950">
+              <Boxes size={17} />
+            </span>
+            <span className="font-display text-xl font-bold text-white">LifeHub</span>
+          </div>
           <button
             onClick={onClose}
             className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-100 lg:hidden"

@@ -17,9 +17,10 @@ const pageLabels: Record<string, string> = {
 
 interface Props {
   onMenuClick: () => void;
+  menuOpen: boolean;
 }
 
-export default function Header({ onMenuClick }: Props) {
+export default function Header({ onMenuClick, menuOpen }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const user = useAuthStore((state) => state.user);
@@ -72,6 +73,8 @@ export default function Header({ onMenuClick }: Props) {
       <div className="flex min-w-0 items-center gap-3">
         <button
           onClick={onMenuClick}
+          aria-expanded={menuOpen}
+          aria-controls="app-sidebar"
           className="rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 lg:hidden"
           aria-label="メニューを開く"
         >

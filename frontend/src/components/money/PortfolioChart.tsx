@@ -131,7 +131,7 @@ export default function PortfolioChart({
   const tooltipMutedText = theme === "dark" ? "text-slate-400" : "text-slate-500";
   const tooltipBodyText = theme === "dark" ? "text-slate-100" : "text-slate-900";
   const cursorColor = theme === "dark" ? "#475569" : "#cbd5e1";
-  const lineColor = theme === "dark" ? "#facc15" : color;
+  const lineColor = theme === "dark" ? "#60a5fa" : color;
   const dotStroke = theme === "dark" ? "#0f172a" : "#fff";
 
   return (

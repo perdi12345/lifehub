@@ -162,7 +162,7 @@ export default function MemoEditor({ memo, onSave, onDelete, onClose }: Props) {
   return (
     <div className="card flex h-full flex-col gap-4 lg:min-h-0">
       <div className="flex flex-col gap-4 border-b border-slate-100 pb-4 dark:border-slate-800">
-        <div className="flex items-center justify-between gap-3 lg:hidden">
+        <div className="flex items-center justify-between gap-3 xl:hidden">
           <button
             onClick={onClose}
             className="btn-ghost px-3 py-2"
@@ -221,7 +221,7 @@ export default function MemoEditor({ memo, onSave, onDelete, onClose }: Props) {
             <button
               onClick={() => void performSave()}
               disabled={saving || deadlineFieldsIncomplete}
-              className="btn-primary hidden py-1.5 disabled:cursor-not-allowed disabled:opacity-60 lg:inline-flex"
+              className="btn-primary hidden py-1.5 disabled:cursor-not-allowed disabled:opacity-60 xl:inline-flex"
               type="button"
             >
               <Save size={14} />

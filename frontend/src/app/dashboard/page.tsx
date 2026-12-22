@@ -104,8 +104,8 @@ export default function DashboardPage() {
         ))}
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
-        <div className="lg:col-span-3">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+        <div className="xl:col-span-3">
           <PortfolioChart
             title="総資産推移"
             subtitle="表示期間内の総資産推移を折れ線チャートで表示します"
@@ -117,7 +117,7 @@ export default function DashboardPage() {
           />
         </div>
 
-        <div className="card lg:col-span-2">
+        <div className="card xl:col-span-2">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-semibold text-slate-800 dark:text-slate-100">最近の資産記録</h2>
             <Link href="/money" className="text-xs text-brand-600 hover:underline flex items-center gap-1">すべて <ArrowRight size={12} /></Link>

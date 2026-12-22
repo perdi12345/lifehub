@@ -261,8 +261,8 @@ function ScreenCarousel() {
 
 export default function TutorialLanding() {
   return (
-    <main id="top" className="overflow-hidden bg-[#f7f9f8] text-slate-900">
-      <div className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[740px] bg-[radial-gradient(ellipse_at_72%_12%,rgba(186,224,253,0.48),transparent_42%),linear-gradient(180deg,#f7f9f8_0%,#ffffff_100%)]" />
+    <main id="top" className="overflow-hidden bg-[#f7f7f2] text-slate-900">
+      <div className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[740px] bg-[radial-gradient(ellipse_at_72%_12%,rgba(96,165,250,0.2),transparent_42%),linear-gradient(180deg,#f7f7f2_0%,#ffffff_100%)]" />
       <header className="relative z-10 mx-auto flex h-[68px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12">
         <Link href="/tutorial" className="flex items-center gap-2.5" aria-label="LifeHub ホーム">
           <span className="grid size-8 place-items-center rounded-lg bg-slate-900 text-white"><Boxes size={17} /></span>
@@ -272,7 +272,7 @@ export default function TutorialLanding() {
           <a href="#features" className="hidden text-sm font-medium text-slate-600 transition hover:text-slate-950 sm:inline">できること</a>
           <Link href="/auth/login" className="rounded-full px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-white sm:px-4 sm:text-sm">ログイン</Link>
           {IS_REGISTRATION_ENABLED && (
-            <Link href="/auth/register" className="inline-flex items-center gap-1.5 rounded-full bg-brand-600 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 sm:px-5 sm:text-sm">
+            <Link href="/auth/register" className="inline-flex items-center gap-1.5 rounded-full bg-slate-950 px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-slate-800 sm:px-5 sm:text-sm">
               無料で始める <ArrowUpRight size={14} />
             </Link>
           )}
@@ -295,7 +295,7 @@ export default function TutorialLanding() {
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-3 sm:mt-7">
             {IS_REGISTRATION_ENABLED && (
-              <Link href="/auth/register" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-600 px-5 text-sm font-semibold text-white shadow-[0_10px_26px_-12px_rgba(1,118,200,0.8)] transition hover:-translate-y-0.5 hover:bg-brand-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:min-h-12 sm:px-6">
+              <Link href="/auth/register" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-slate-950 px-5 text-sm font-semibold text-white shadow-[0_10px_26px_-12px_rgba(24,24,27,0.7)] transition hover:-translate-y-0.5 hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 sm:min-h-12 sm:px-6">
                 無料で使い始める <ArrowUpRight size={16} />
               </Link>
             )}

@@ -31,7 +31,7 @@ export default function RegisterPage() {
 
   if (!IS_REGISTRATION_ENABLED) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 py-8 dark:bg-slate-950 sm:p-6">
+      <div className="auth-page flex min-h-screen items-center justify-center bg-surface-muted px-4 py-8 dark:bg-slate-950 sm:p-6">
         <div className="card w-full max-w-sm text-center">
           <h1 className="font-display text-2xl font-bold text-slate-900 dark:text-slate-100">新規登録は停止中です</h1>
           <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">LifeHubの利用を開始する場合は管理者にお問い合わせください。</p>
@@ -67,7 +67,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 py-8 dark:bg-slate-950 sm:p-6">
+    <div className="auth-page flex min-h-screen items-center justify-center bg-surface-muted px-4 py-8 dark:bg-slate-950 sm:p-6">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center sm:mb-8">
           <span className="font-display text-3xl font-bold text-brand-600">LifeHub</span>
