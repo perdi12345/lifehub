@@ -18,6 +18,9 @@ RUN bundle config set deployment true \
     && bundle config set without 'development test' \
     && bundle install --jobs 4 --retry 3
 
+# Match the Lambda runtime's startup order: it loads Ruby 3.3's default logger before Rails boots.
+RUN ruby -e 'require "logger"; require "bundler/setup"; abort "Unexpected logger version: #{Logger::VERSION}" unless Logger::VERSION == "1.6.0"'
+
 COPY . .
 
 RUN curl -fsSLo /etc/ssl/certs/rds-global-bundle.pem \

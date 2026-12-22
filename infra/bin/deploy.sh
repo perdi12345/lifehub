@@ -4,9 +4,6 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$repo_root"
 
-: "${RAILS_MASTER_KEY:?Set RAILS_MASTER_KEY before deploying}"
-: "${DEVISE_JWT_SECRET_KEY:?Set DEVISE_JWT_SECRET_KEY before deploying}"
-
 if ! command -v aws >/dev/null 2>&1 || ! command -v docker >/dev/null 2>&1; then
   echo "AWS CLI and Docker are required." >&2
   exit 1
@@ -171,6 +168,9 @@ if (( ${#resource_conflicts[@]} > 0 )); then
   echo "Inspect them first. Remove only confirmed empty remnants from this failed first deployment, then rerun; no build or AWS resource changes were started." >&2
   exit 1
 fi
+
+: "${RAILS_MASTER_KEY:?Set RAILS_MASTER_KEY before deploying}"
+: "${DEVISE_JWT_SECRET_KEY:?Set DEVISE_JWT_SECRET_KEY before deploying}"
 
 db_window_limit="${LIFEHUB_DB_WINDOW_LIMIT:-1800}"
 if ! [[ "$db_window_limit" =~ ^[1-9][0-9]*$ ]]; then
