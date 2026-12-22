@@ -79,6 +79,99 @@ export LIFEHUB_AWS_MODE="$aws_mode"
 export LIFEHUB_AWS_REGION="$core_region"
 echo "LifeHub regional resources: ${core_region}; CloudFront stack: ${edge_region}."
 
+if ! core_stack_status="$(aws cloudformation list-stacks \
+  --region "$core_region" \
+  --query "StackSummaries[?StackName=='LifeHubCore' && StackStatus!='DELETE_COMPLETE'] | [0].StackStatus" \
+  --output text 2>/dev/null)"; then
+  echo "Could not inspect LifeHubCore in CloudFormation; check AWS CLI connectivity and cloudformation:ListStacks. No deployment was started." >&2
+  exit 1
+fi
+if ! edge_stack_status="$(aws cloudformation list-stacks \
+  --region "$edge_region" \
+  --query "StackSummaries[?StackName=='LifeHubEdge' && StackStatus!='DELETE_COMPLETE'] | [0].StackStatus" \
+  --output text 2>/dev/null)"; then
+  echo "Could not inspect LifeHubEdge in CloudFormation; check AWS CLI connectivity and cloudformation:ListStacks. No deployment was started." >&2
+  exit 1
+fi
+
+for stack in "LifeHubCore:$core_stack_status" "LifeHubEdge:$edge_stack_status"; do
+  stack_name="${stack%%:*}"
+  stack_status="${stack#*:}"
+  case "$stack_status" in
+    None|CREATE_COMPLETE|UPDATE_COMPLETE|UPDATE_ROLLBACK_COMPLETE|REVIEW_IN_PROGRESS)
+      ;;
+    *)
+      echo "${stack_name} is in ${stack_status}. Resolve or delete that stack before deployment; no build or AWS resource changes were started." >&2
+      exit 1
+      ;;
+  esac
+done
+
+if ! account_id="$(aws sts get-caller-identity --region "$core_region" --query Account --output text 2>/dev/null)"; then
+  echo "Could not read the active AWS account; check AWS CLI connectivity and authentication. No deployment was started." >&2
+  exit 1
+fi
+resource_conflicts=()
+
+record_if_resource_exists() {
+  local label="$1"
+  shift
+  local response
+  if response="$("$@" 2>&1)"; then
+    resource_conflicts+=("$label")
+    return
+  fi
+
+  case "$response" in
+    *ResourceNotFoundException*|*DBClusterNotFoundFault*|*"(404)"*|*"Not Found"*)
+      ;;
+    *"(301)"*|*PermanentRedirect*)
+      resource_conflicts+=("$label")
+      ;;
+    *)
+      echo "Could not verify whether ${label} exists. Check AWS CLI permissions and connectivity; no build or AWS resource changes were started." >&2
+      exit 1
+      ;;
+  esac
+}
+
+if [[ "$core_stack_status" == "None" || "$core_stack_status" == "REVIEW_IN_PROGRESS" ]]; then
+  record_if_resource_exists "S3 bucket lifehub-files-${account_id}-${core_region}" \
+    aws s3api head-bucket --region "$core_region" --bucket "lifehub-files-${account_id}-${core_region}"
+  record_if_resource_exists "DynamoDB table lifehub-monthly-db-windows" \
+    aws dynamodb describe-table --region "$core_region" --table-name lifehub-monthly-db-windows
+  record_if_resource_exists "Secrets Manager secret /lifehub/production/database" \
+    aws secretsmanager describe-secret --region "$core_region" --secret-id /lifehub/production/database
+  record_if_resource_exists "Aurora cluster lifehub-production" \
+    aws rds describe-db-clusters --region "$core_region" --db-cluster-identifier lifehub-production
+
+  for log_group in /aws/lambda/lifehub-production-api /aws/lambda/lifehub-production-migrate; do
+    if ! log_group_count="$(aws logs describe-log-groups \
+      --region "$core_region" \
+      --log-group-name-prefix "$log_group" \
+      --query "length(logGroups[?logGroupName=='${log_group}'])" \
+      --output text 2>/dev/null)"; then
+      echo "Could not inspect CloudWatch log group ${log_group}; check connectivity and logs:DescribeLogGroups. No deployment was started." >&2
+      exit 1
+    fi
+    if [[ "$log_group_count" != "0" ]]; then
+      resource_conflicts+=("CloudWatch log group ${log_group}")
+    fi
+  done
+fi
+
+if [[ "$edge_stack_status" == "None" || "$edge_stack_status" == "REVIEW_IN_PROGRESS" ]]; then
+  record_if_resource_exists "S3 bucket lifehub-web-${account_id}-${edge_region}" \
+    aws s3api head-bucket --region "$edge_region" --bucket "lifehub-web-${account_id}-${edge_region}"
+fi
+
+if (( ${#resource_conflicts[@]} > 0 )); then
+  echo "Named resources from an earlier or separate deployment already exist without a completed LifeHub stack:" >&2
+  printf '  - %s\n' "${resource_conflicts[@]}" >&2
+  echo "Inspect them first. Remove only confirmed empty remnants from this failed first deployment, then rerun; no build or AWS resource changes were started." >&2
+  exit 1
+fi
+
 db_window_limit="${LIFEHUB_DB_WINDOW_LIMIT:-1800}"
 if ! [[ "$db_window_limit" =~ ^[1-9][0-9]*$ ]]; then
   echo "LIFEHUB_DB_WINDOW_LIMIT must be a positive integer." >&2
@@ -107,7 +200,6 @@ export LIFEHUB_CLOUDFRONT_ORIGIN_SECRET="$(cat infra/.deploy-secret)"
 cd infra
 npm run build
 
-account_id="$(aws sts get-caller-identity --query Account --output text)"
 npx cdk bootstrap "aws://${account_id}/${core_region}"
 if [[ "$edge_region" != "$core_region" ]]; then
   npx cdk bootstrap "aws://${account_id}/${edge_region}"
@@ -119,6 +211,43 @@ cdk_parameters=(
   --parameters "LifeHubCore:DbWindowLimit=${db_window_limit}"
 )
 npx cdk deploy LifeHubCore "${cdk_parameters[@]}"
+
+echo "Waiting until Aurora is available inside the private VPC before running database migrations."
+aurora_network_state="pending"
+for ((attempt = 1; attempt <= 90; attempt++)); do
+  aurora_network_state="$(aws rds describe-db-clusters \
+    --region "$core_region" \
+    --db-cluster-identifier lifehub-production \
+    --output json | node -e '
+let input = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => { input += chunk; });
+process.stdin.on("end", () => {
+  const cluster = JSON.parse(input).DBClusters?.[0];
+  if (!cluster) {
+    process.stdout.write("missing");
+    return;
+  }
+  process.stdout.write([
+    cluster.Status ?? "unknown",
+    String(cluster.VPCNetworkingEnabled).toLowerCase(),
+    String(cluster.InternetAccessGatewayEnabled).toLowerCase(),
+  ].join(":"));
+});
+')"
+  if [[ "$aurora_network_state" == "available:true:false" ]]; then
+    break
+  fi
+  if (( attempt % 6 == 0 )); then
+    echo "Aurora private networking is still starting (${aurora_network_state}); checking again."
+  fi
+  sleep 10
+done
+if [[ "$aurora_network_state" != "available:true:false" ]]; then
+  echo "Aurora did not become private and available within 15 minutes (last state: ${aurora_network_state}). The migration Lambda was not invoked." >&2
+  exit 1
+fi
+echo "Aurora is available with VPC networking enabled and internet access gateway disabled."
 
 migration_response="$(mktemp "${TMPDIR:-/tmp}/lifehub-migration.XXXXXX")"
 trap 'rm -f "$migration_response"' EXIT

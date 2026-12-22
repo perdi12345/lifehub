@@ -85,7 +85,7 @@ AWS SettingsにSpend limitを設定できるアカウントでは、LifeHub専�
 
 ### 初回deploy
 
-必要なもの: Docker、Node.js 22以降、AWS CLI v2、AWS credentials。標準の`auto` modeはFree Tier APIでAWS新account planを検知し、`LIFEHUB_AWS_REGION`に指定したhome Regionだけを使います。従来型accountでは`LIFEHUB_AWS_MODE=advanced`を選ぶと東京 (`ap-northeast-1`) とCloudFront用の米国東部 (`us-east-1`) を使います。権限として`freetier:GetAccountPlanState`が必要です。advanced modeでCloudFront flat-rate/WAFを有効にする場合は、追加で`pricingplanmanager:ListSubscriptions`が必要です。AuroraやSecrets Manager等の有料resourceが作成されるため、AWSアカウント側のSpend limit/Budgetを確認した後に実行してください。
+必要なもの: Docker、Node.js 22以降、AWS CLI v2、AWS credentials。標準の`auto` modeはFree Tier APIでAWS新account planを検知し、`LIFEHUB_AWS_REGION`に指定したhome Regionだけを使います。従来型accountでは`LIFEHUB_AWS_MODE=advanced`を選ぶと東京 (`ap-northeast-1`) とCloudFront用の米国東部 (`us-east-1`) を使います。deploy scriptの事前確認には`freetier:GetAccountPlanState`、`cloudformation:ListStacks`、`sts:GetCallerIdentity`、`rds:DescribeDBClusters`、`dynamodb:DescribeTable`、`secretsmanager:DescribeSecret`、`logs:DescribeLogGroups`、対象S3 bucketへの`s3:ListBucket`が必要です。Aurora ExpressをVPC内に作る権限としてAWS公式資料にある`rds:CreateDBCluster`、`rds:CreateDBInstance`、`rds:EnableVpcNetworking`、`rds:EnableInternetAccessGateway`、`ec2:DescribeAvailabilityZones`、`iam:CreateServiceLinkedRole`も必要です。CDK resource作成に必要な他の権限も付与してください。advanced modeでCloudFront flat-rate/WAFを有効にする場合は、追加で`pricingplanmanager:ListSubscriptions`が必要です。AuroraやSecrets Manager等の有料resourceが作成されるため、AWSアカウント側のSpend limit/Budgetを確認した後に実行してください。
 
 Rails/JWT secretsは一度生成して安全な場所に保管し、再deploy時にも同じ値を使います。値をGitへcommitしないでください。次の環境変数設定はBashで実行してください（zshの場合は先に`bash`を起動）。
 
@@ -111,7 +111,7 @@ export LIFEHUB_DB_WINDOW_LIMIT=1800
 bash infra/bin/deploy.sh
 ```
 
-deploy scriptはFrontendを静的exportし、Core stackをdeployしてDB migration Lambdaを実行した後、CloudFront/Edge stackをdeployします。AWS resourceは作成していません。AWS Free planはcreditsを使い切るか6か月が経過すると閉鎖されます。月$30を強く制御したい場合はPaid account planのLifeHub projectでSpend limitを設定します。Spend limitは税抜きでcreditsを計算に含めず、最小値は$20またはAWSの保守的な見積もりの大きい方のため、$30が設定できるかAWS Settingsで確認してください。CDKのS3 bucket、Aurora、Secrets Managerはdata safetyのためretain設定です。CDK stackをdestroyしてもこれらが残って課金される場合があるため、停止時にはRDS/S3/SecretをAWS Consoleで確認して個別に削除する必要があります。
+deploy scriptはCore/Edge両stackの失敗状態をbuild前に検出し、stackがない場合は過去の失敗deployで残った名前付きbucket/table/secret/log group/Aurora clusterもAWS作成前に確認します。Core deploy後にはAuroraがprivate VPC内でavailableになったことを確認してからDB migration Lambdaを実行し、最後にCloudFront/Edge stackをdeployします。AWS Free planはcreditsを使い切るか6か月が経過すると閉鎖されます。月$30を強く制御したい場合はPaid account planのLifeHub projectでSpend limitを設定します。Spend limitは税抜きでcreditsを計算に含めず、最小値は$20またはAWSの保守的な見積もりの大きい方のため、$30が設定できるかAWS Settingsで確認してください。CDKのS3 bucket、Aurora、Secrets Managerはdata safetyのためretain設定です。CDK stackをdestroyしてもこれらが残って課金される場合があるため、停止時にはRDS/S3/SecretをAWS Consoleで確認して個別に削除する必要があります。
 
 初回ユーザーは公開登録を開けず、IAMで認証したAWS CLIから専用Lambdaを呼び出して作成します。
 

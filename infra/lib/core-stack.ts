@@ -80,7 +80,6 @@ export class CoreStack extends cdk.Stack {
       // AWS Free Plan requires Aurora PostgreSQL Express configuration.
       // Explicit VPC settings keep the DB private and reachable from the Lambdas.
       withExpressConfiguration: true,
-      databaseName: "lifehub_production",
       masterUsername: "lifehub",
       masterUserAuthenticationType: "password",
       masterUserPassword: databaseCredentials.secretValueFromJson("password").unsafeUnwrap(),
@@ -88,7 +87,7 @@ export class CoreStack extends cdk.Stack {
       vpcSecurityGroupIds: [databaseSecurityGroup.securityGroupId],
       serverlessV2ScalingConfiguration: {
         minCapacity: 0,
-        maxCapacity: 0.5,
+        maxCapacity: 1,
         secondsUntilAutoPause: 300,
       },
       // AWS Free Plan project accounts limit Aurora backup retention to one day.
