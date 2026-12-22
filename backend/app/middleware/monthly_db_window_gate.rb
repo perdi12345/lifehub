@@ -97,7 +97,7 @@ class MonthlyDbWindowGate
   rescue MonthlyDbWindowLimiter::LimitExceeded
     :limited
   rescue StandardError => error
-    Rails.logger.error("DB window gate failed: #{error.class}")
+    Rails.logger.error("DB window gate failed: #{error.class}: #{error.message}")
     :unavailable
   end
 
