@@ -207,7 +207,7 @@ export class CoreStack extends cdk.Stack {
         LIFEHUB_DB_WINDOW_TABLE: monthlyWindows.tableName,
         LIFEHUB_DB_WINDOW_LIMIT: dbWindowLimit.valueAsString,
         LIFEHUB_CLOUDFRONT_ORIGIN_SECRET: props.originSecret,
-        ALLOW_USER_REGISTRATION: "false",
+        ALLOW_USER_REGISTRATION: "true",
       },
     });
     monthlyWindows.grantReadWriteData(apiFunction);

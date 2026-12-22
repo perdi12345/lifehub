@@ -193,7 +193,7 @@ fi
 npm ci --prefix frontend
 npm ci --prefix infra
 
-STATIC_EXPORT=true NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_ALLOW_REGISTRATION=false NEXT_PUBLIC_DIRECT_S3_UPLOAD=true \
+STATIC_EXPORT=true NEXT_PUBLIC_API_URL=/api NEXT_PUBLIC_ALLOW_REGISTRATION=true NEXT_PUBLIC_DIRECT_S3_UPLOAD=true \
   npm --prefix frontend run build
 
 export LIFEHUB_CLOUDFRONT_ORIGIN_SECRET="$(cat infra/.deploy-secret)"

@@ -162,7 +162,7 @@ API のベースパスは `/api/v1` です。
 | PATCH | `/me/password` | パスワード変更 |
 
 ログイン時の JWT は `Authorization: Bearer <token>` 形式で扱います。トークンの保持期間や保存方法は認証設定・クライアント実装に依存します。
-AWS productionでは新規登録を停止しています。
+AWS productionでも新規登録できます。登録APIはAPI Gatewayのレート制限と月間DB利用枠の対象です。DB利用枠に達した場合は、翌月の枠更新まで登録を含むDB利用APIが利用できなくなります。
 
 ### 資産管理
 
