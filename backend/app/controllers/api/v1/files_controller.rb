@@ -4,7 +4,7 @@ require "securerandom"
 module Api
   module V1
     class FilesController < ApplicationController
-      MAX_DIRECT_UPLOAD_BYTES = 10.megabytes
+      MAX_FILE_UPLOAD_BYTES = 100.megabytes
       MAX_USER_FILE_BYTES = 100.megabytes
       MAX_USER_FILE_COUNT = 50
       PRESIGNED_URL_TTL = 5.minutes
@@ -34,12 +34,18 @@ module Api
 
         upload = params.dig(:file, :file) || params[:file]
         return render_error("ファイルがありません") unless upload
-        return render_error("ファイルは50MB以下にしてください", status: :payload_too_large) if upload.size > 50.megabytes
+        return render_error("ファイルは100MB以下にしてください", status: :payload_too_large) if upload.size > MAX_FILE_UPLOAD_BYTES
 
-        user_file = current_user.user_files.build
-        user_file.file.attach(upload)
+        user_file = nil
+        current_user.with_lock do
+          return render_error("保存容量またはファイル数の上限に達しました", status: :payload_too_large) if user_file_quota_exceeded?(upload.size)
 
-        if user_file.save
+          user_file = current_user.user_files.build
+          user_file.file.attach(upload)
+          user_file.save
+        end
+
+        if user_file.persisted?
           render json: serialize_file(user_file), status: :created
         else
           render_errors(user_file)
@@ -54,7 +60,7 @@ module Api
 
         expected_size = Integer(params[:byte_size])
         return render_error("ファイルサイズが不正です") unless expected_size.positive?
-        return render_error("ファイルは10MB以下にしてください", status: :payload_too_large) if expected_size > MAX_DIRECT_UPLOAD_BYTES
+        return render_error("ファイルは100MB以下にしてください", status: :payload_too_large) if expected_size > MAX_FILE_UPLOAD_BYTES
         return render_error("保存容量またはファイル数の上限に達しました", status: :payload_too_large) if user_file_quota_exceeded?(expected_size)
 
         content_type = CONTENT_TYPES_BY_EXTENSION.fetch(File.extname(original_name).downcase)
@@ -101,7 +107,7 @@ module Api
         content_type = CONTENT_TYPES_BY_EXTENSION.fetch(File.extname(original_name).downcase)
         pending_object = s3_client.head_object(bucket: s3_bucket, key: upload_key)
         unless pending_object.content_length.positive? &&
-            pending_object.content_length <= MAX_DIRECT_UPLOAD_BYTES &&
+            pending_object.content_length <= MAX_FILE_UPLOAD_BYTES &&
             pending_object.content_type.to_s.split(";").first == content_type
           s3_client.delete_object(bucket: s3_bucket, key: upload_key)
           return render_error("アップロード内容を確認できませんでした", status: :unprocessable_entity)
@@ -229,7 +235,10 @@ module Api
 
       def user_file_quota_exceeded?(additional_bytes = 0)
         files = current_user.user_files
-        files.count >= MAX_USER_FILE_COUNT || files.sum(:storage_byte_size).to_i + additional_bytes > MAX_USER_FILE_BYTES
+        return true if files.count >= MAX_USER_FILE_COUNT
+
+        used_bytes = files.with_attached_file.sum(&:byte_size)
+        used_bytes + additional_bytes > MAX_USER_FILE_BYTES
       end
 
       def direct_upload_available?

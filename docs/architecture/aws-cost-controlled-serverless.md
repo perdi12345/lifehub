@@ -121,7 +121,7 @@ API Gateway throttlingとWAF rate ruleだけでは厳密な月額制限になら
 - API Gateway HTTP APIのstage/route throttleを低めのrateとburstで設定。まずrate 5 req/sec、burst 10程度を試験値とし、通常利用で429にならないか確認して調整する。
 - Lambda reserved concurrencyは設定せず、API Gateway throttle 5 req/sec・burst 10程度、timeout 30秒、DB pool 1を初期値にする。Lambda account quotaを使い切った場合はLambda側でもthrottleされる。
 - CloudFrontからのorigin共有ヘッダーがないAPI Gateway直接呼び出しはLambdaのDB接続前に拒否する。共有ヘッダーだけに認証を頼らず、ユーザーAPIはJWT認証を維持する。
-- production API request bodyを1MB、一括スナップショットを100件、メモ検索語を200文字、S3 uploadを10MB以下に制限する。無制限の一括更新は受け付けない。読み取り一覧は現在ページネーションしていないため、データが増えたら追加で上限を設ける。
+- production API request bodyを1MB、一括スナップショットを100件、メモ検索語を200文字、S3 uploadを1ファイル100MB以下に制限する。無制限の一括更新は受け付けない。読み取り一覧は現在ページネーションしていないため、データが増えたら追加で上限を設ける。
 - 未知のroute/HTTP methodとproductionの旧multipart uploadはDB gateより前に拒否する。登録は月間DB利用枠のgateを通す。通常APIのJWT検証にはDB接続が必要。
 - APIレスポンスの無限retryを避ける。429/503をクライアントで自動連打しない。
 
@@ -159,7 +159,7 @@ Budgets通知が実際に届く前に急増料金が発生する可能性があ�
 - ファイルが転職活動の証憑/資料として必要なら機能を残し、Active Storage経由のmultipartをやめてS3 presigned upload/downloadにする。ファイル本体の転送はS3へ直結させる。
 - Active StorageはDBにblob/attachment metadataを保存するため、presigned uploadだけではAuroraアクセスがなくならない。DBを使わないことを優先する場合は、Files機能を一旦削除するか、専用のS3 object key + metadata manifestに置換する必要がある。
 - S3 manifest方式では、ユーザーprefixの分離、所有者確認、署名URLの短い有効期限、最大ファイル数/総byte quota、削除整合性を別途実装する。Rails/DBの利用を完全に外す場合は、JWTのstateless検証に伴う失効・アカウント停止の弱体化を受け入れる必要がある。
-- production uploadは署名付きPOSTのpolicyで要求したbyte sizeと一致する1ファイル10MB以下にし、拡張子を限定する。DynamoDBでユーザーあたり署名URL発行を10回/日にし、S3 bucketは非公開、署名POSTは5分、download URLは15分、1ユーザー50ファイル・合計100MBを上限にする。未完了のpending objectは1日後にLifecycle削除する。UI側の検査だけに依存しない。
+- production uploadは署名付きPOSTのpolicyで要求したbyte sizeと一致する1ファイル100MB以下にし、拡張子を限定する。DynamoDBでユーザーあたり署名URL発行を10回/日にし、S3 bucketは非公開、署名POSTは5分、download URLは15分、1ユーザー50ファイル・合計100MBを上限にする。未完了のpending objectは1日後にLifecycle削除する。UI側の検査だけに依存しない。
 - productionのActive Storage routesとRails multipart uploadは無効にする。ファイルの一覧・quota・所有者認可・metadataは引き続きAuroraを使うため、この変更だけでFilesをDB-freeにはしない。
 
 ## 8. Auroraの停止を邪魔しない実装要件
@@ -170,7 +170,7 @@ Budgets通知が実際に届く前に急増料金が発生する可能性があ�
 - RDS Proxyを初期構成に加えない。DB proxyがDB connectionを保持する構成は自動pause条件を阻害し得るうえ、追加料金も生む。
 - DB接続先をpublicにしない。Lambda security groupからAurora security groupの5432/TCPだけ許可する。
 - Aurora Express configuration、VPC networking有効、Internet access gateway無効、min 0 ACU、300 secondsをCloudFormation/CDK synth後に確認する。Express configurationはengine versionを個別指定できない。デプロイ後、APIアクセス→接続切断→300秒超→`ServerlessDatabaseCapacity=0`になることを確認する。
-- Pause中の最初のqueryは遅延またはtimeoutの可能性がある。Queryは1回retryし、API Gateway/Lambdaの502/504はフロントで再開中の案内と手動再試行を表示する。dashboard、memos、filesにエラー表示を加えた。短い間隔の自動連打はしない。
+- Pause中の最初のqueryは遅延またはtimeoutの可能性がある。API応答待ちが2秒を超えたらフロント全体にDB接続中の案内を出し、画面遷移やDB確認用APIを増やさずに待てるようにする。Queryは1回retryし、API Gateway/Lambdaの502/504は再試行案内を表示する。`/me`復元時の一時的な通信失敗ではログイン状態を消さず、手動再試行を表示する。dashboard、memos、filesにもエラー表示を出す。短い間隔の自動連打はしない。
 
 ## 9. 概算料金とquota初期値
 

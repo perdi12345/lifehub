@@ -15,6 +15,7 @@
     @apply antialiased;
     text-size-adjust: 100%;
     scroll-behavior: smooth;
+    touch-action: manipulation;
   }
 
   body {
@@ -56,15 +57,14 @@
   .btn-primary {
     @apply inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-950 px-4 py-2.5
            text-sm font-semibold text-white shadow-sm transition-all duration-150
-           hover:bg-slate-800 active:scale-[0.98]
+           hover:bg-slate-800
            dark:bg-brand-400 dark:text-slate-950 dark:hover:bg-brand-300;
   }
 
   .btn-ghost {
-    @apply inline-flex min-h-10 items-center gap-2 rounded-xl px-4 py-2.5
+    @apply inline-flex min-h-11 items-center gap-2 rounded-xl px-4 py-2.5
            text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100
-           dark:text-slate-200 dark:hover:bg-slate-800
-           active:scale-[0.98];
+           dark:text-slate-200 dark:hover:bg-slate-800;
   }
 
   .input {
@@ -165,6 +165,21 @@
     background: #111113;
     padding: 0.35rem 0.75rem;
     color: #93c5fd;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .btn-primary:active,
+    .btn-ghost:active {
+      transform: scale(0.98);
+    }
+  }
+
+  @media (hover: none) and (pointer: coarse) {
+    input:not([type="hidden"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   @media (min-width: 1920px) {

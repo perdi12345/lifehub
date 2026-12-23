@@ -75,7 +75,7 @@ export default function Header({ onMenuClick, menuOpen }: Props) {
           onClick={onMenuClick}
           aria-expanded={menuOpen}
           aria-controls="app-sidebar"
-          className="rounded-xl p-2 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 lg:hidden"
+          className="grid size-11 shrink-0 place-items-center rounded-xl p-0 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100 lg:hidden"
           aria-label="メニューを開く"
         >
           <Menu size={18} />
@@ -90,7 +90,7 @@ export default function Header({ onMenuClick, menuOpen }: Props) {
           <button
             type="button"
             onClick={() => setActivityOpen((current) => !current)}
-            className="btn-ghost relative rounded-xl p-2"
+            className="btn-ghost relative size-11 shrink-0 justify-center rounded-xl p-0"
             aria-label="最近の操作を表示"
           >
             <Bell size={18} className="text-slate-500 dark:text-slate-200" />
@@ -151,7 +151,7 @@ export default function Header({ onMenuClick, menuOpen }: Props) {
         <button
           onClick={handleLogout}
           disabled={isLoggingOut}
-          className="btn-ghost rounded-xl px-3 py-2 text-sm font-medium text-slate-600 disabled:cursor-not-allowed disabled:opacity-60"
+          className="btn-ghost min-w-11 justify-center rounded-xl px-2 text-sm font-medium text-slate-600 disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-0 sm:px-3"
         >
           <span className="flex items-center gap-2">
             <LogOut size={16} />

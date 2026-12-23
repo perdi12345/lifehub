@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import api from "@/lib/api";
+import axios from "axios";
+import api, { getApiErrorMessage } from "@/lib/api";
 import {
   buildLoginRedirectPath,
   getPostAuthRedirectPath,
@@ -10,6 +11,7 @@ import {
   isPublicRoute,
 } from "@/lib/auth";
 import { useAuthStore } from "@/stores/authStore";
+import ApiWaitNotice from "@/components/ApiWaitNotice";
 import type { User } from "@/types";
 
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -27,6 +29,9 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const user = useAuthStore((state) => state.user);
   const setCurrentUser = useAuthStore((state) => state.setCurrentUser);
   const clearSession = useAuthStore((state) => state.clearSession);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+  const [restoreAttempt, setRestoreAttempt] = useState(0);
+  const isRestoringUser = hasHydrated && Boolean(token) && status === "checking" && !user;
 
   useEffect(() => {
     if (!hasHydrated) {
@@ -54,6 +59,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     }
 
     let cancelled = false;
+    setRestoreError(null);
 
     const restoreCurrentUser = async () => {
       try {
@@ -68,8 +74,18 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
         if (isPublicAuthPage) {
           router.replace(getPostAuthRedirectPath(nextPath));
         }
-      } catch {
+      } catch (error) {
         if (cancelled) {
+          return;
+        }
+
+        if (axios.isAxiosError(error) && error.response?.status !== 401) {
+          setRestoreError(
+            getApiErrorMessage(
+              error,
+              "ユーザー情報を確認できませんでした。接続を確認して再試行してください。"
+            )
+          );
           return;
         }
 
@@ -99,15 +115,49 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     status,
     token,
     user,
+    restoreAttempt,
   ]);
 
-  if (!isPublicPath && (!hasHydrated || status !== "authenticated")) {
+  if (isRestoringUser && restoreError) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 text-sm text-slate-500">
-        認証状態を確認しています...
-      </div>
+      <>
+        <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 dark:bg-slate-950">
+          <section role="alert" className="card w-full max-w-md text-center">
+            <h1 className="font-display text-lg font-semibold text-slate-900 dark:text-slate-100">
+              サーバーに接続できませんでした
+            </h1>
+            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
+              {restoreError}
+            </p>
+            <button
+              type="button"
+              className="btn-primary mt-5 justify-center"
+              onClick={() => setRestoreAttempt((attempt) => attempt + 1)}
+            >
+              もう一度接続する
+            </button>
+          </section>
+        </div>
+        <ApiWaitNotice />
+      </>
     );
   }
 
-  return <>{children}</>;
+  if (!isPublicPath && (!hasHydrated || status !== "authenticated")) {
+    return (
+      <>
+        <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 text-sm text-slate-500 dark:bg-slate-950 dark:text-slate-300">
+          認証状態を確認しています...
+        </div>
+        <ApiWaitNotice />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {children}
+      <ApiWaitNotice />
+    </>
+  );
 }
