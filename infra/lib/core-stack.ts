@@ -88,7 +88,7 @@ export class CoreStack extends cdk.Stack {
       serverlessV2ScalingConfiguration: {
         minCapacity: 0,
         maxCapacity: 1,
-        secondsUntilAutoPause: 300,
+        secondsUntilAutoPause: 600,
       },
       // AWS Free Plan project accounts limit Aurora backup retention to one day.
       backupRetentionPeriod: 1,

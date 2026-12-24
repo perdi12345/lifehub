@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import AuthProvider from "@/components/auth/AuthProvider";
 import QueryProvider from "@/components/QueryProvider";
@@ -8,6 +8,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "LifeHub — 生活管理ツール",
   description: "お金・メモ・ファイルをシンプルに管理",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
 };
 
 export default function RootLayout({

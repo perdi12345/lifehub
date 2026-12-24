@@ -8,8 +8,7 @@ import { getApiErrorMessage } from "@/lib/api";
 import {
   DIRECT_S3_UPLOAD_ENABLED,
   DIRECT_UPLOAD_ACCEPT,
-  MAX_DIRECT_UPLOAD_BYTES,
-  MAX_LOCAL_UPLOAD_BYTES,
+  MAX_FILE_UPLOAD_BYTES,
 } from "@/lib/fileUpload";
 import type { FileItem } from "@/types";
 
@@ -34,14 +33,14 @@ export default function FilesPage() {
   const [dragOver, setDragOver] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const maxUploadBytes = DIRECT_S3_UPLOAD_ENABLED ? MAX_DIRECT_UPLOAD_BYTES : MAX_LOCAL_UPLOAD_BYTES;
+  const totalBytes = files.reduce((total, file) => total + file.byte_size, 0);
 
   const handleFiles = async (fileList: FileList | File[]) => {
     setUploadError(null);
 
     for (const file of Array.from(fileList)) {
-      if (file.size > maxUploadBytes) {
-        setUploadError(`ファイルは${DIRECT_S3_UPLOAD_ENABLED ? "10MB" : "50MB"}以下にしてください`);
+      if (file.size > MAX_FILE_UPLOAD_BYTES) {
+        setUploadError("ファイルは100MB以下にしてください");
         continue;
       }
 
@@ -70,7 +69,9 @@ export default function FilesPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-xl font-display font-bold text-slate-900 dark:text-slate-50 sm:text-2xl">ファイル管理</h1>
-          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{files.length} 件のファイル</p>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            {files.length} 件 · {formatBytes(totalBytes)} / 100 MB
+          </p>
         </div>
         <button onClick={() => inputRef.current?.click()}
           disabled={uploadMutation.isPending} className="btn-primary w-full justify-center sm:w-auto">
@@ -111,7 +112,7 @@ export default function FilesPage() {
         <FolderOpen size={32} className={`mx-auto mb-3 ${dragOver ? "text-brand-500" : "text-slate-300 dark:text-slate-600"}`} />
         <p className="text-sm text-slate-500 dark:text-slate-400">ドラッグ＆ドロップ、またはクリックして選択</p>
         <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-          最大 {DIRECT_S3_UPLOAD_ENABLED ? "10MB" : "50MB"} / ファイル
+          最大 100 MB / ファイル・合計 100 MBまで
           {DIRECT_S3_UPLOAD_ENABLED && "・PDF、画像、CSV、テキスト、Office文書"}
         </p>
       </div>

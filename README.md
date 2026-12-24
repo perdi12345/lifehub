@@ -79,6 +79,8 @@ npm run dev
 
 AWS環境はまだ作成していません。実装した構成は、CloudFront + private S3 static site、API Gateway HTTP API + Rails Lambda、private Aurora PostgreSQL Serverless v2、DynamoDBのDB利用枠です。AWS新account planはリージョン横断できないため、単一のhome Region内でdeployし、CloudFront WAF/flat-rate planを使いません。従来型の拡張AWS accountは東京 + us-east-1の構成を選べます。詳細は[設計書](docs/architecture/aws-cost-controlled-serverless.md)を参照してください。
 
+Auroraが停止している間にAPIへ接続すると、再開まで初回応答が遅れることがあります。APIの応答待ちが3秒を超えると、フロントエンドにデータベース接続中の案内を表示します。DBへの接続がなくなってから10分後にAuroraが自動停止します。
+
 ### AWSアカウントの月額上限を先に確認
 
 AWS SettingsにSpend limitを設定できるアカウントでは、LifeHub専用projectに月$30を設定してください。Spend limitは上限到達時にprojectのresourceを停止します。これは一部の新しいAWSアカウントでのみ利用でき、既存のAWSアカウントでは表示されない場合があります。Spend limitを設定できない場合、Budgets通知・WAF (利用可能なaccount planの場合)・Lambda concurrency・アプリ内利用枠を組み合わせても、請求額の絶対上限にはなりません。
@@ -191,7 +193,7 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 | Method | Path | 内容 |
 | --- | --- | --- |
 | GET / POST | `/files` | ファイル一覧・アップロード（`multipart/form-data`） |
-| POST | `/files/direct_upload` | AWS: 署名付きS3 uploadを開始（1ファイル10MB以下） |
+| POST | `/files/direct_upload` | AWS: 署名付きS3 uploadを開始（1ファイル100MB以下） |
 | POST | `/files/complete` | AWS: S3 uploadを確認してmetadataを保存 |
 | GET | `/files/:id/download` | 署名付きdownload URLを取得 |
 | DELETE | `/files/:id` | ファイル削除 |
@@ -201,7 +203,7 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 
 > 表中の各パスには `/api/v1` を付けてアクセスしてください。初期化 API はデータを削除するため、実行時には注意してください。
 
-AWSの署名upload URLは5分、download URLは15分で期限切れになります。productionではファイルをPDF、画像、CSV、テキスト、Office文書に制限し、1ユーザー50ファイル・合計100MB、署名URL発行10回/日を上限にしています。ローカル環境の`POST /files`は従来のmultipart uploadを使用します。
+AWSの署名upload URLは5分、download URLは15分で期限切れになります。基本ユーザーは全員、PDF、画像、CSV、テキスト、Office文書を1ファイル100MB以下・合計100MB・最大50ファイルまで保存できます。署名URL発行は1日10回までです。ローカル環境の`POST /files`も1ファイル・合計100MBの制限を適用し、multipart uploadを使用します。
 
 ## 今後の改善候補
 

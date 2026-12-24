@@ -6,11 +6,47 @@ import { useAuthStore } from "@/stores/authStore";
 declare module "axios" {
   interface AxiosRequestConfig<D = any> {
     skipAuthRedirect?: boolean;
+    lifehubRequestTracked?: boolean;
+    lifehubAuthToken?: string | null;
   }
 
   interface InternalAxiosRequestConfig<D = any> {
     skipAuthRedirect?: boolean;
+    lifehubRequestTracked?: boolean;
+    lifehubAuthToken?: string | null;
   }
+}
+
+let activeApiRequestCount = 0;
+const apiRequestListeners = new Set<() => void>();
+
+export function subscribeToApiRequestCount(listener: () => void) {
+  apiRequestListeners.add(listener);
+  return () => apiRequestListeners.delete(listener);
+}
+
+export function getApiRequestCount() {
+  return activeApiRequestCount;
+}
+
+function notifyApiRequestListeners() {
+  apiRequestListeners.forEach((listener) => listener());
+}
+
+function startTrackingApiRequest(config: InternalAxiosRequestConfig) {
+  if (config.lifehubRequestTracked) return;
+
+  config.lifehubRequestTracked = true;
+  activeApiRequestCount += 1;
+  notifyApiRequestListeners();
+}
+
+function finishTrackingApiRequest(config?: InternalAxiosRequestConfig) {
+  if (!config?.lifehubRequestTracked) return;
+
+  config.lifehubRequestTracked = false;
+  activeApiRequestCount = Math.max(0, activeApiRequestCount - 1);
+  notifyApiRequestListeners();
 }
 
 function buildApiBaseUrl() {
@@ -60,21 +96,31 @@ const api = axios.create({
 // リクエストインターセプター（JWT トークンをヘッダーに付加）
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token;
+  config.lifehubAuthToken = token;
   if (token) config.headers.Authorization = `Bearer ${token}`;
+  startTrackingApiRequest(config);
   return config;
 });
 
 // レスポンスインターセプター（401 時にログインページへリダイレクト）
 api.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    finishTrackingApiRequest(res.config);
+    return res;
+  },
   (error) => {
     const config = error.config as InternalAxiosRequestConfig | undefined;
+    finishTrackingApiRequest(config);
 
     if (
       error.response?.status === 401 &&
       typeof window !== "undefined" &&
       !config?.skipAuthRedirect
     ) {
+      if (config?.lifehubAuthToken !== useAuthStore.getState().token) {
+        return Promise.reject(error);
+      }
+
       useAuthStore.getState().clearSession();
 
       if (!isPublicRoute(window.location.pathname) && !isRedirectingForUnauthorized) {
