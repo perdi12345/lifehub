@@ -10,8 +10,8 @@ import {
   Settings,
   ChevronRight,
   X,
-  Boxes,
 } from "lucide-react";
+import BrandLogo from "@/components/layout/BrandLogo";
 
 const navItems = [
   { href: "/dashboard",  label: "ダッシュボード", icon: LayoutDashboard },
@@ -43,12 +43,7 @@ export default function Sidebar({ open, onClose }: Props) {
         }`}
       >
         <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5 dark:border-slate-800 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-lg bg-brand-400 text-slate-950">
-              <Boxes size={17} />
-            </span>
-            <span className="font-display text-xl font-bold text-white">LifeHub</span>
-          </div>
+          <BrandLogo />
           <button
             onClick={onClose}
             className="rounded-xl p-2 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-100 lg:hidden"

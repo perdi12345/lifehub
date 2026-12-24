@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import BrandLogo from "@/components/layout/BrandLogo";
 import { IS_REGISTRATION_ENABLED } from "@/lib/auth";
 import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
-  Boxes,
   Check,
   FileText,
   FolderOpen,
@@ -264,9 +264,8 @@ export default function TutorialLanding() {
     <main id="top" className="overflow-hidden bg-[#f7f7f2] text-slate-900">
       <div className="pointer-events-none absolute inset-x-0 top-0 -z-0 h-[740px] bg-[radial-gradient(ellipse_at_72%_12%,rgba(96,165,250,0.2),transparent_42%),linear-gradient(180deg,#f7f7f2_0%,#ffffff_100%)]" />
       <header className="relative z-10 mx-auto flex h-[68px] max-w-7xl items-center justify-between px-5 sm:px-8 lg:px-12">
-        <Link href="/tutorial" className="flex items-center gap-2.5" aria-label="LifeHub ホーム">
-          <span className="grid size-8 place-items-center rounded-lg bg-slate-900 text-white"><Boxes size={17} /></span>
-          <span className="font-display text-lg font-bold text-slate-900">LifeHub</span>
+        <Link href="/tutorial" aria-label="LifeHub ホーム">
+          <BrandLogo size="md" tone="light" />
         </Link>
         <nav className="flex items-center gap-2 sm:gap-5" aria-label="メインナビゲーション">
           <a href="#features" className="hidden text-sm font-medium text-slate-600 transition hover:text-slate-950 sm:inline">できること</a>
@@ -377,7 +376,7 @@ export default function TutorialLanding() {
       </section>
 
       <footer className="relative z-10 mx-auto flex max-w-7xl items-center justify-between px-5 py-6 text-[10px] text-slate-500 sm:px-8 sm:text-xs lg:px-12">
-        <span className="font-display font-bold text-slate-700">LifeHub</span>
+        <BrandLogo size="sm" tone="light" />
         <a href="#top" className="inline-flex items-center gap-1.5 transition hover:text-slate-900">ページ上部へ <ArrowDown size={12} className="rotate-180" /></a>
       </footer>
     </main>

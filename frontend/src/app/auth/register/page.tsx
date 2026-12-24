@@ -11,6 +11,7 @@ import api, { getApiErrorMessage } from "@/lib/api";
 import { extractBearerToken, getPostAuthRedirectPath, IS_REGISTRATION_ENABLED } from "@/lib/auth";
 import { useAuthStore } from "@/stores/authStore";
 import type { AuthResponse } from "@/types";
+import BrandLogo from "@/components/layout/BrandLogo";
 
 const schema = z.object({
   name: z.string().trim().min(1, "お名前を入力してください").max(80, "お名前は80文字以内で入力してください"),
@@ -80,7 +81,7 @@ export default function RegisterPage() {
     <main className="auth-page flex min-h-screen items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
       <div className="w-full max-w-md">
         <header className="mb-6 text-center sm:mb-8">
-          <Link href="/" className="font-display text-3xl font-bold text-brand-600" aria-label="LifeHub ホーム">LifeHub</Link>
+          <Link href="/" aria-label="LifeHub ホーム"><BrandLogo size="lg" tone="light" /></Link>
           <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">毎日の記録を、ひとつの場所に。</p>
         </header>
 
