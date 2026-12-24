@@ -163,7 +163,7 @@ export function useUploadFile() {
         const { data: upload } = await api
           .post<DirectUploadSession>("/files/direct_upload", {
             filename: file.name,
-            byte_size: file.size,
+            byte_size: String(file.size),
           });
         const form = new FormData();
         Object.entries(upload.upload_fields).forEach(([key, value]) => form.append(key, value));

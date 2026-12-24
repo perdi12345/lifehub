@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_14_000000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_24_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -125,6 +125,15 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_14_000000) do
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["jti"], name: "index_users_on_jti", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
+  end
+
+  create_table "watchpoint_traffic_buckets", force: :cascade do |t|
+    t.string "reporter_id", limit: 100, null: false
+    t.string "bucket_start", limit: 24, null: false
+    t.bigint "request_count", default: 0, null: false
+    t.datetime "reported_at"
+    t.index ["bucket_start", "reporter_id"], name: "index_watchpoint_buckets_pending", where: "(reported_at IS NULL)"
+    t.index ["reporter_id", "bucket_start"], name: "idx_on_reporter_id_bucket_start_770c8bb2fc", unique: true
   end
 
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"

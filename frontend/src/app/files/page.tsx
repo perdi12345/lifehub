@@ -9,6 +9,7 @@ import {
   DIRECT_S3_UPLOAD_ENABLED,
   DIRECT_UPLOAD_ACCEPT,
   MAX_FILE_UPLOAD_BYTES,
+  MAX_USER_FILE_BYTES,
 } from "@/lib/fileUpload";
 import type { FileItem } from "@/types";
 
@@ -37,15 +38,21 @@ export default function FilesPage() {
 
   const handleFiles = async (fileList: FileList | File[]) => {
     setUploadError(null);
+    let usedBytes = totalBytes;
 
     for (const file of Array.from(fileList)) {
       if (file.size > MAX_FILE_UPLOAD_BYTES) {
         setUploadError("ファイルは100MB以下にしてください");
         continue;
       }
+      if (usedBytes + file.size > MAX_USER_FILE_BYTES) {
+        setUploadError("保存容量の合計は100MBまでです。不要なファイルを削除してからお試しください");
+        continue;
+      }
 
       try {
         await uploadMutation.mutateAsync(file);
+        usedBytes += file.size;
         addActivity(`「${file.name}」をアップロードしました`);
       } catch (error) {
         setUploadError(getApiErrorMessage(error, `「${file.name}」をアップロードできませんでした`));

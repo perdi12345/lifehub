@@ -34,6 +34,13 @@ module WatchpointTraffic
       end
     end
 
+    def flush_pending!(current_bucket = nil)
+      return unless configured?
+
+      current_bucket ||= Time.at((Time.now.to_i / BUCKET_SECONDS) * BUCKET_SECONDS).utc
+      flush_reports(current_bucket)
+    end
+
     private
 
     def configured?
@@ -73,7 +80,6 @@ module WatchpointTraffic
           request_count = watchpoint_traffic_buckets.request_count + 1,
           reported_at = NULL
       SQL
-      flush_reports(bucket_time)
     rescue StandardError => error
       Rails.logger.warn(
         JSON.generate(event: "watchpoint_traffic_record_failed", error: error.class.name),

@@ -9,6 +9,7 @@ import api, { getApiErrorMessage } from "@/lib/api";
 import { extractBearerToken, getPostAuthRedirectPath, IS_REGISTRATION_ENABLED } from "@/lib/auth";
 import { useAuthStore } from "@/stores/authStore";
 import type { AuthResponse } from "@/types";
+import BrandLogo from "@/components/layout/BrandLogo";
 
 const schema = z.object({
   email: z.string().email("メールアドレスの形式が正しくありません"),
@@ -50,7 +51,7 @@ export default function LoginPage() {
     <div className="auth-page flex min-h-screen items-center justify-center bg-surface-muted px-4 py-8 dark:bg-slate-950 sm:p-6">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center sm:mb-8">
-          <span className="font-display text-3xl font-bold text-brand-600">LifeHub</span>
+          <BrandLogo size="lg" />
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">ログインして続ける</p>
         </div>
         <div className="card">

@@ -8,6 +8,10 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "LifeHub — 生活管理ツール",
   description: "お金・メモ・ファイルをシンプルに管理",
+  icons: {
+    icon: [{ url: "/favicon.svg", type: "image/svg+xml", sizes: "any" }],
+    shortcut: "/favicon.svg",
+  },
 };
 
 export const viewport: Viewport = {

@@ -25,7 +25,7 @@ RSpec.describe WatchpointTraffic::Middleware do
     ENV["WATCHPOINT_TRAFFIC_SOURCE_ID"] = "source-id"
     ENV["WATCHPOINT_TRAFFIC_SECRET"] = "secret"
     ENV["WATCHPOINT_TRAFFIC_REPORTER_ID"] = "test-reporter"
-    allow(middleware).to receive(:flush_reports)
+    expect(middleware).not_to receive(:flush_reports)
 
     expect { middleware.call("PATH_INFO" => "/api/v1/dashboard") }
       .to change(WatchpointTrafficBucket, :count).by(1)
@@ -42,5 +42,15 @@ RSpec.describe WatchpointTraffic::Middleware do
 
     expect { middleware.call("PATH_INFO" => "/up") }
       .not_to change(WatchpointTrafficBucket, :count)
+  end
+
+  it "does not send reports from the request path" do
+    ENV["WATCHPOINT_TRAFFIC_ENDPOINT"] = "https://watchpoint.example/ingest/traffic"
+    ENV["WATCHPOINT_TRAFFIC_SOURCE_ID"] = "source-id"
+    ENV["WATCHPOINT_TRAFFIC_SECRET"] = "secret"
+    expect(middleware).not_to receive(:flush_reports)
+
+    expect { middleware.call("PATH_INFO" => "/api/v1/dashboard") }
+      .to change(WatchpointTrafficBucket, :count).by(1)
   end
 end

@@ -236,8 +236,10 @@ module Api
         case value
         when Integer
           value
+        when Numeric
+          value.to_i if value.finite? && value == value.to_i
         when String
-          value.to_i if value.match?(/\A[0-9]+\z/)
+          Integer(value, 10) if value.match?(/\A[0-9]+\z/)
         end
       end
 
@@ -247,11 +249,10 @@ module Api
       end
 
       def user_file_quota_exceeded?(additional_bytes = 0)
-        files = current_user.user_files
-        return true if files.count >= MAX_USER_FILE_COUNT
+        files = current_user.user_files.with_attached_file.to_a
+        return true if files.length >= MAX_USER_FILE_COUNT
 
-        used_bytes = files.with_attached_file.sum(&:byte_size)
-        used_bytes + additional_bytes > MAX_USER_FILE_BYTES
+        files.sum(&:byte_size) + additional_bytes > MAX_USER_FILE_BYTES
       end
 
       def direct_upload_available?
