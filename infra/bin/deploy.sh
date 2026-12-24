@@ -169,8 +169,10 @@ if (( ${#resource_conflicts[@]} > 0 )); then
   exit 1
 fi
 
-: "${RAILS_MASTER_KEY:?Set RAILS_MASTER_KEY before deploying}"
-: "${DEVISE_JWT_SECRET_KEY:?Set DEVISE_JWT_SECRET_KEY before deploying}"
+if [[ "$core_stack_status" == "None" || "$core_stack_status" == "REVIEW_IN_PROGRESS" ]]; then
+  : "${RAILS_MASTER_KEY:?Set RAILS_MASTER_KEY before the first deployment}"
+  : "${DEVISE_JWT_SECRET_KEY:?Set DEVISE_JWT_SECRET_KEY before the first deployment}"
+fi
 
 db_window_limit="${LIFEHUB_DB_WINDOW_LIMIT:-1800}"
 if ! [[ "$db_window_limit" =~ ^[1-9][0-9]*$ ]]; then
@@ -205,12 +207,14 @@ if [[ "$edge_region" != "$core_region" ]]; then
   npx cdk bootstrap "aws://${account_id}/${edge_region}"
 fi
 
-cdk_parameters=(
-  --parameters "LifeHubCore:RailsMasterKey=${RAILS_MASTER_KEY}"
-  --parameters "LifeHubCore:DeviseJwtSecret=${DEVISE_JWT_SECRET_KEY}"
-  --parameters "LifeHubCore:DbWindowLimit=${db_window_limit}"
-)
-npx cdk deploy LifeHubCore "${cdk_parameters[@]}"
+cdk_parameters=(--parameters "LifeHubCore:DbWindowLimit=${db_window_limit}")
+if [[ -n "${RAILS_MASTER_KEY:-}" ]]; then
+  cdk_parameters+=(--parameters "LifeHubCore:RailsMasterKey=${RAILS_MASTER_KEY}")
+fi
+if [[ -n "${DEVISE_JWT_SECRET_KEY:-}" ]]; then
+  cdk_parameters+=(--parameters "LifeHubCore:DeviseJwtSecret=${DEVISE_JWT_SECRET_KEY}")
+fi
+npx cdk deploy LifeHubCore --previous-parameters true "${cdk_parameters[@]}"
 
 echo "Waiting until Aurora is available inside the private VPC before running database migrations."
 aurora_network_state="pending"
