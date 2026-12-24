@@ -77,9 +77,9 @@ npm run dev
 
 ## AWS deploy
 
-AWS環境はまだ作成していません。実装した構成は、CloudFront + private S3 static site、API Gateway HTTP API + Rails Lambda、private Aurora PostgreSQL Serverless v2、DynamoDBのDB利用枠です。AWS新account planはリージョン横断できないため、単一のhome Region内でdeployし、CloudFront WAF/flat-rate planを使いません。従来型の拡張AWS accountは東京 + us-east-1の構成を選べます。詳細は[設計書](docs/architecture/aws-cost-controlled-serverless.md)を参照してください。
+AWS productionはAsia Pacific (Sydney) (`ap-southeast-2`) にデプロイ済みです。構成はCloudFront + private S3 static site、API Gateway HTTP API + Rails Lambda、private Aurora PostgreSQL Serverless v2、DynamoDBのDB利用枠です。新account planの単一home Region内で運用し、CloudFront WAF/flat-rate planは使いません。詳細は[設計書](docs/architecture/aws-cost-controlled-serverless.md)を参照してください。
 
-Auroraが停止している間にAPIへ接続すると、再開まで初回応答が遅れることがあります。APIの応答待ちが4.5秒を超えると、フロントエンドにデータベース接続中の案内を表示し、接続までの目安を10秒からカウントダウンします。0秒になった後も接続処理中の案内とスピナーを表示し、API応答が返ると表示を閉じます。このカウントダウンは待ち時間の目安で、実際の接続時間を保証するものではありません。DBへの接続がなくなってから10分後にAuroraが自動停止します。
+Auroraが停止している間にAPIへ接続すると、再開まで初回応答が遅れることがあります。APIの応答待ちが4.5秒を超えると、フロントエンドにデータベース接続中の案内を表示し、接続までの目安を10秒からカウントダウンします。0秒になった後も接続処理中の案内とスピナーを表示し、API応答が返ると表示を閉じます。このカウントダウンは待ち時間の目安で、実際の接続時間を保証するものではありません。最後のDB接続から1時間後にAuroraが自動停止します。DBへの接続が1時間以内に再び発生すると停止タイマーが延長されます。
 
 ### AWSアカウントの月額上限を先に確認
 

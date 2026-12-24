@@ -81,14 +81,16 @@ export class CoreStack extends cdk.Stack {
       // Explicit VPC settings keep the DB private and reachable from the Lambdas.
       withExpressConfiguration: true,
       masterUsername: "lifehub",
-      masterUserAuthenticationType: "password",
+      // MasterUserPassword selects password authentication. Leaving the optional
+      // authentication-type property unset avoids sending "password" without a
+      // password during CloudFormation updates to this existing cluster.
       masterUserPassword: databaseCredentials.secretValueFromJson("password").unsafeUnwrap(),
       dbSubnetGroupName: databaseSubnetGroup.ref,
       vpcSecurityGroupIds: [databaseSecurityGroup.securityGroupId],
       serverlessV2ScalingConfiguration: {
         minCapacity: 0,
         maxCapacity: 1,
-        secondsUntilAutoPause: 600,
+        secondsUntilAutoPause: 3600,
       },
       // AWS Free Plan project accounts limit Aurora backup retention to one day.
       backupRetentionPeriod: 1,

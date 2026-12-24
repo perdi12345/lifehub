@@ -1,7 +1,7 @@
 # LifeHub AWS低コスト運用・改修設計書
 
 - 作成日: 2026-12-14 (JST)
-- 状態: アプリケーションコード・CDK実装済み。AWS環境には未デプロイ
+- 状態: AWS productionへデプロイ済み（ap-southeast-2）。Aurora auto-pauseは3,600秒
 - 対象: 直近の「静的フロント + API Gateway/Lambda + Aurora Serverless v2」案を、DB起動抑制と月額上限防衛を加えて具体化
 - 前提: 過去のEC2/S3/RDS環境は閉鎖済み。今回の設計は新しいAWS環境を作る
 
@@ -12,9 +12,9 @@ LifeHubを転職活動中は最大で約100訪問/日、終了後はほぼ自分
 推奨する第一段階は、静的配信 + Lambda Rails API + Aurora Serverless v2を維持し、次の原則を実装すること。
 
 1. ブラウザーが画面を開いているだけではAPI通信を発生させず、Auroraを起こさない。
-2. DB接続を要求単位で閉じ、10分間アイドルになった後にAuroraが自動停止できるようにする。
+2. DB接続を要求単位で閉じ、1時間アイドルになった後にAuroraが自動停止できるようにする。
 3. DBに触れるリクエストは、DB接続より前に月次の「5分利用枠」を取得する。枠が尽きたらDBへ接続せず拒否する。
-4. Auroraの最大容量をAWSが受け付ける最低値の1 ACUに制限し、アイドル中はmin 0 ACU・600秒で自動停止させる。
+4. Auroraの最大容量を1 ACUに制限し、min 0 ACU・3,600秒（1時間）無接続で自動停止させる。
 5. 予算通知、APIレート制限、CloudFront/WAFを重ねる。ただしAWS Budgetsやレート制限はそれ自体では請求額の厳密な上限ではない。
 
 このアプリ側の利用枠だけでは月$30を請求上で保証できない。Aurora計算時間を抑える防衛線に加え、対象アカウントで利用できるならAWS SettingsのSpend limitをLifeHubプロジェクトに設定する。Spend limitが使えない既存アカウントでは、Budgets通知と利用枠は警報・抑制策であって絶対上限ではない（「10. 上限の限界と判断条件」参照）。
@@ -63,7 +63,7 @@ S3/DynamoDB Gateway VPC endpoints; no NAT Gateway, ALB, RDS Proxy, or reader.
 - CloudFrontのキャッシュ対象は静的ファイルのみ。認証済みAPIの応答・JWT・個人データはCloudFrontでキャッシュしない。
 - S3のWebバケットは非公開にしCloudFront OACのみから読む。ユーザーファイルは別の非公開bucketとし、`pending/` objectはLifecycle ruleで1日後に削除する。
 - LambdaはAuroraと同じVPC内に置く。S3/DynamoDBはGateway Endpointを使う。NAT Gatewayを作らない。
-- DBはAurora PostgreSQL Express configurationをVPC内に作成し、自動作成されるServerless writer 1台を使う。`MinCapacity=0`、`MaxCapacity=1.0`、`SecondsUntilAutoPause=300`、backup retention 1日。Express configurationではAWS/RDS service-owned keyによるstorage encryptionが自動設定されるため、`StorageEncrypted`やcustomer KMS keyは指定しない。Free PlanではExpress configurationが必須で、engine versionはAWSの既定値を使う。Express configurationは初期DB名を指定できないため、初期DB `postgres` に接続してmigration Lambdaが`lifehub_production`を作成してからmigrationを行う。DB subnet groupはSydney Regionの各AZにsubnetを持たせ、Express configurationからVPCへの移行を完了できるようにする。Reader、常時稼働RDS Proxy、定期DB health checkは作らない。
+- DBはAurora PostgreSQL Express configurationをVPC内に作成し、自動作成されるServerless writer 1台を使う。`MinCapacity=0`、`MaxCapacity=1.0`、`SecondsUntilAutoPause=3600`、backup retention 1日。Express configurationではAWS/RDS service-owned keyによるstorage encryptionが自動設定されるため、`StorageEncrypted`やcustomer KMS keyは指定しない。Free PlanではExpress configurationが必須で、engine versionはAWSの既定値を使う。Express configurationは初期DB名を指定できないため、初期DB `postgres` に接続してmigration Lambdaが`lifehub_production`を作成してからmigrationを行う。DB subnet groupはSydney Regionの各AZにsubnetを持たせ、Express configurationからVPCへの移行を完了できるようにする。Reader、常時稼働RDS Proxy、定期DB health checkは作らない。
 - Lambda function-level reserved concurrencyは設定しない。AWSアカウントには未予約枠を少なくとも10残す必要があり、低いアカウントquotaで予約数2〜3を指定するとfunction作成が拒否される。入口はAPI Gateway throttle、DB接続数はpool=1とDB window gateで抑える。
 - LambdaはRuby 3.3 / Rails 7.2をLamby container runtimeで動かす。初回migrationはVPC内の専用Lambdaからdeploy scriptが一度だけ実行する。
 
@@ -81,9 +81,9 @@ AWSの現行home Region対応表では、日本の連絡先住所はAsia Pacific
 4. Rails LambdaはDB接続前に月次DB利用枠を取得する。枠が取得できない場合は503/429相当を返し、Auroraへの接続を試みない。
 5. 利用枠がある場合にだけ、Auroraへの接続を開いて認証・データ読み書きを行う。
 6. Lambda request終了時の`ensure`相当の処理でActive Record接続をcheckout返却だけでなく切断し、Lambda実行環境内にDBソケットを残さない。poolは1、Web adapterの並列性も小さく保つ。
-7. すべてのユーザー起点DB接続がなくなった後、Auroraが600秒アイドルになると0 ACUへ自動停止する。次のDB queryで自動再開するが、初回レスポンスは遅くなる可能性がある。
+7. すべてのユーザー起点DB接続がなくなった後、Auroraが3,600秒アイドルになると0 ACUへ自動停止する。次のDB queryで自動再開するが、初回レスポンスは遅くなる可能性がある。
 
-Auroraの自動停止は「開いているブラウザー」ではなく「Auroraへのユーザー接続」の有無で決まる。ユーザー接続が1つでも残ると停止しない。停止中のinstance capacity課金は止まるが、ストレージ等の費用は残る。自動停止の設定範囲は300〜86,400秒で、この構成では600秒を指定する。[Aurora auto-pause仕様](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html)、[停止時間の設定範囲](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_ServerlessV2ScalingConfigurationInfo.html)
+Auroraの自動停止は「開いているブラウザー」ではなく「Auroraへのユーザー接続」の有無で決まる。ユーザー接続が1つでも残ると停止しない。停止中のinstance capacity課金は止まるが、ストレージ等の費用は残る。自動停止の設定範囲は300〜86,400秒で、この構成では3,600秒（1時間）を指定する。[Aurora auto-pause仕様](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/aurora-serverless-v2-auto-pause.html)、[停止時間の設定範囲](https://docs.aws.amazon.com/AmazonRDS/latest/APIReference/API_ServerlessV2ScalingConfigurationInfo.html)
 
 ### ブラウザーを開きっぱなしにした場合
 
@@ -102,8 +102,8 @@ API Gateway throttlingとWAF rate ruleだけでは厳密な月額制限になら
 - slotはUTCの5分区間（`floor(epoch_seconds / 300)`）。同一slotの複数requestは同じ許可を再利用する。
 - DB接続前に条件付き書き込みで新しいslotを予約する。新slot時は月合計をatomic/conditionalに1加算し、月上限を超えたら拒否。既存slotなら追加枠を消費しない。
 - 1か月の既定上限は1,800 slot。これはAPI request数ではなく、DBへ触れるUTC 5分区間の数で、月平均60区間/日。
-- Aurora max 1 ACU、東京リージョンの参考価格$0.15/ACU-hourで各slotを5分として計算すると、1,800 × 5分 × 1 × $0.15 = 約$22.50。
-- 同じslotの開始と終わりにリクエストがあり、最後のDB接続後のpauseまで600秒かかる場合、1 slotあたり最大約15分稼働する計算例は約$67.50 (1,800 × 15分 × 1 ACU × $0.15)。これはAurora computeだけの保守的な計算で、月額請求の保証額ではない。
+- 1,800 slotを各5分・1 ACUとして計算する$22.50（東京の参考単価$0.15/ACU-hour）は、5分だけ稼働すると仮定した単純値であり、1時間のpause待ちを反映しない。現在の料金予想や上限として使わない。
+- 3,600秒の停止待ちは、5分slotの上限とは別にAuroraを最大1時間稼働させる。DB利用が1時間以内に続けば停止せず、月1,800 slotの枠だけではACU-hoursを上限化できない。slot枠は「DBを使い始める5分区間」の制限であり、請求額の上限ではない。
 - 1,800 slotを使い切った後は、ログイン、一覧、CRUDを含め、Auroraを必要とするAPIを翌月まで閉じる。静的ページは引き続き閲覧可能にする。月$30を守る前提ではSpend limitなしでこの値を増やさない。
 - 1日100回の静的ページ閲覧はAurora slotを消費しない。一方、認証済みAPIを異なる5分区間で1日100区間利用すると月3,000 slotとなり、既定1,800を超える。DBを使う操作が1日平均60区間以下なら枠内で動く。100区間/日のDB利用も許容する場合は、Spend limitを設定した上で枠を増やす。
 - `/up`等のDBを使わない応答はDB枠を消費させない。ただし外部から常時pollしない。未知のAPI routeとproductionの旧multipart uploadはDB gate前に拒否する。
@@ -111,7 +111,7 @@ API Gateway throttlingとWAF rate ruleだけでは厳密な月額制限になら
 - 競合するLambdaがslotを同時取得するため、DynamoDB transaction/conditional writeにより重複カウントと上限超過を防ぐ。単なる「読む→書く」処理は使わない。
 - DynamoDB Gateway Endpointを使うため、gate目的でNAT Gatewayを追加しない。
 
-この枠は「新しい5分区間でDBを使える回数」を制限する。Auroraは最後のユーザー接続後600秒までpauseしないため、同じslot内で最初と最後に接続がある場合、DB稼働が最大約15分にまたがる例を予算計算に含めた。各slotを単純に5分稼働とした約$22.50はDB computeのみで、AWS請求の上限ではない。接続切断失敗・Auroraのpause不可状態・他サービス料金もslotだけでは止められないため、AWS Spend limitと請求監視を用意する。100回/日の静的ページ閲覧は枠に影響しないが、100個/日の異なるDB利用区間は月3,000枠となり既定枠を超える。同じ5分区間内のAPI通信は1枠なので、実際の上限到達日はDB利用時刻に依存する。
+この枠は「新しい5分区間でDBを使える回数」を制限する。3,600秒のpause待ち中に1時間未満の間隔でDB接続が続くとAuroraは起動状態を維持する。そのため、月1,800 slotの枠からAuroraの月額compute上限を計算できない。最大1 ACUで1か月連続稼働した場合のcompute上限目安は、対象Regionの1 ACU-hour単価 × 月の日数 × 24時間である。接続切断失敗・Auroraのpause不可状態・他サービス料金もslotだけでは止められない。100回/日の静的ページ閲覧は枠に影響しないが、100個/日の異なるDB利用区間は月3,000枠となり既定枠を超える。同じ5分区間内のAPI通信は1枠なので、実際の上限到達日はDB利用時刻に依存する。
 
 ## 6. 攻撃・費用急増を防ぐ層
 
@@ -169,7 +169,7 @@ Budgets通知が実際に届く前に急増料金が発生する可能性があ�
 - Lambda外の定期処理、スケジュール実行、外形監視、SQL health probeからDBへ接続しない。
 - RDS Proxyを初期構成に加えない。DB proxyがDB connectionを保持する構成は自動pause条件を阻害し得るうえ、追加料金も生む。
 - DB接続先をpublicにしない。Lambda security groupからAurora security groupの5432/TCPだけ許可する。
-- Aurora Express configuration、VPC networking有効、Internet access gateway無効、min 0 ACU、600 secondsをCloudFormation/CDK synth後に確認する。Express configurationはengine versionを個別指定できない。デプロイ後、APIアクセス→接続切断→600秒超→`ServerlessDatabaseCapacity=0`になることを確認する。
+- Aurora Express configuration、VPC networking有効、Internet access gateway無効、min 0 ACU、3,600 secondsをCloudFormation/CDK synth後に確認する。Express configurationはengine versionを個別指定できない。デプロイ後、APIアクセス→接続切断→3,600秒超→`ServerlessDatabaseCapacity=0`になることを確認する。
 - Pause中の最初のqueryは遅延またはtimeoutの可能性がある。API応答待ちが3秒を超えたらフロント全体にDB接続中の案内を出し、画面遷移やDB確認用APIを増やさずに待てるようにする。Queryは1回retryし、API Gateway/Lambdaの502/504は再試行案内を表示する。`/me`復元時の一時的な通信失敗ではログイン状態を消さず、手動再試行を表示する。古い認証tokenで送ったrequestの401応答は、新しいログイン状態を消さない。dashboard、memos、filesにもエラー表示を出す。短い間隔の自動連打はしない。
 
 ## 9. 概算料金とquota初期値
@@ -178,7 +178,7 @@ Budgets通知が実際に届く前に急増料金が発生する可能性があ�
 
 | 費目 | 月額の初期目安 | 制御方法 |
 |---|---:|---|
-| Aurora compute | 単純計算$22.50。各slotで15分動く計算例は約$67.50 (1800 × 15分 × 1 ACU × $0.15) | 月1800 slot、max 1 ACU、600秒pause |
+| Aurora compute | DBへの接続頻度次第。1日1回の利用なら最大約30〜31 ACU-hours/月、毎時以下の間隔で利用が続けば1 ACUで月720〜744 ACU-hoursの可能性 | max 1 ACU、3,600秒pause。1,800 slotはcompute時間の上限ではない |
 | Aurora storage/I/O/backup | 数十セント〜数ドル程度の想定。データ量依存 | 不要データ整理、バックアップ保持を確認 |
 | Secrets Manager | 1 secretで約$0.40/月 + API calls | DB credential 1件。作成後もsecretが残る |
 | Lambda | 想定API量なら少額または無料枠内見込み | reserved concurrency、timeout、Lambda無料枠 |
@@ -186,16 +186,16 @@ Budgets通知が実際に届く前に急増料金が発生する可能性があ�
 | CloudFront + S3 static | advanced accountでFree flat-rateが使えれば$0/月。新AWS project accountはPAYGで低トラフィック料金が発生 | deploy modeとplan eligibilityに応じて選択 |
 | S3 files、ログ、転送 | 利用内容次第 | upload上限、private bucket、7日ログ保持 |
 
-Aurora computeの$22.50は各slotを5分、$67.50は各slotを15分動き、かつ単価を東京参考値の$0.15/ACU-hourと仮定した計算例で、選択Regionの実単価により変わる。これはslotごとのpause待ちを含めた保守的な例であり、いずれもAWS全体の請求額上限ではない。slot gateを使い切るとDB APIは月末まで止まる。1,800 slotは平均60個/日であり、100回/日の認証済みDB利用をすべて異なる5分区間で行うと超過する。静的ページ閲覧だけならslotを使わず、同じ5分区間の複数APIは1枠を共有する。AWS Spend limitが設定できない場合、アプリquotaだけで$30を保証できない。
+表の時間は、Auroraが最大1 ACUで稼働した場合の上限目安であり、Sydneyの実単価を掛けた請求見積もりではない。1日1回の利用で前回の停止後に再利用すると、1回あたり最大1時間のpause待ちが月30〜31回発生する。DB利用を1時間未満の間隔で続ければ、月1,800 slotを消費しきる前でもAuroraをほぼ連続稼働させられる。静的ページ閲覧だけならslotを使わず、同じ5分区間の複数APIは1枠を共有する。AWS Spend limitが設定できない場合、アプリquotaだけで請求額を保証できない。
 
-運用終了後に1日1回、ひとつの5分slotで使うなら、10分のpause待ちを含めcomputeは最大約5 ACU-hour/月（30日 × 10分 × 1 ACU）、参考単価で概算$0.75/月相当。実際の容量と接続時刻によって変わる。Secrets Manager 1件の約$0.40/月とAurora storage/I/O、S3、logs、CloudFront PAYG等も加わるため、全体月$1前後は低データ量・低アクセス時の目標値であり保証できない。ドメイン料、税、他AWS resourceは含めない。
+運用終了後に1日1回使う場合、1時間のpause待ちだけでcomputeは最大約30〜31 ACU-hours/月（30〜31日 × 1時間 × 最大1 ACU）となる。実際の容量と接続時刻によって変わる。Secrets Manager、Aurora storage/I/O、S3、logs、CloudFront PAYG等も加わるため、以前の300秒設定を前提とした「月$1前後」の目標はこの設定では期待できない。ドメイン料、税、他AWS resourceは含めない。
 
 ## 10. 月$30の絶対保証に関する判断
 
 ### この設計で強く抑えられるもの
 
-- Aurora接続がある間だけDB computeを課金させ、10分無接続で停止する。
-- 月1800の5分DB利用slotを使い切ったら、追加APIのAurora接続をfail-closedで拒否する。これはDBの起動機会制限で、厳密なACU時間制限ではない。
+- Aurora接続がある間だけDB computeを課金させ、1時間無接続で停止する。
+- 月1,800の5分DB利用slotを使い切ったら追加APIのAurora接続を拒否する。これはDBの起動機会制限であり、1時間pauseでは厳密なACU時間制限にならない。
 - 1 ACU maxでDBの瞬間的なcompute rateを抑える。
 - 同時Lambda数、API rate、payload size、S3 object容量を制限し、単純な連打・巨大upload・parallel spikeの影響を下げる。
 - open browser/client pollingを無くす。
@@ -209,14 +209,14 @@ AWS SettingsでLifeHub専用projectを作成できるPaid Planなら、月額Spe
 ### Spend limitがない場合に請求額を完全に保証できない理由
 
 - Budget通知には反映遅延がある。API Gateway throttlingとWAF rate-based ruleはbest effortで、厳密な上限ではない。
-- 月次slotはACU-hoursを直接測っていない。1slot内で最初と最後に接続があれば、600秒pause待ちを含めてDBの稼働時間はslot durationより長くなる。
+- 月次slotはACU-hoursを直接測っていない。3,600秒pause待ち中にDB接続が続くと、Auroraが連続稼働する可能性がある。
 - Lambda connection cleanupが壊れた場合、Auroraは想定より長く起動したままになり得る。
 - S3転送、既存AWSリソース、CloudWatch Logs、税、リージョン単価/価格変更等はDB slot countだけでは制御しない。
 - 分散攻撃はIP単位rate ruleを回避し、許可枠を先に使い切って正規ユーザーの利用を止められる。これは「クレジット防衛を優先してサイトを閉じる」fail-closedの動作。
 
 本番開始前に、AWS Spend limitが設定できるか確認する。利用できない場合はBudgets通知とCloudWatch監視を追加し、緊急停止runbookを用意する。Budgets、WAF、API throttle、Lambda account concurrency、月次slotのいずれも、アカウント総請求額を単独で完全保証する装置ではない。絶対上限が必要ならSpend limitを必須条件にし、利用できないAWS accountではdeployしない判断が最も安全。
 
-## 11. 実装状態とAWSへの初回deploy
+## 11. 実装状態とAWS deploy
 
 コードとCDKは実装済みだが、AWS resourceはまだ作成していない。次の手順はAWSアカウントと請求に影響するため、deploy時に実行する。
 
@@ -226,10 +226,10 @@ AWS SettingsでLifeHub専用projectを作成できるPaid Planなら、月額Spe
 4. `RAILS_MASTER_KEY`と`DEVISE_JWT_SECRET_KEY`を環境変数で用意し、`infra/bin/deploy.sh`を実行する。このリポジトリには暗号化credentials fileがないため、`RAILS_MASTER_KEY`のランダム値をproductionの`SECRET_KEY_BASE`としても使う。secret値をshell historyやGitへ保存しない。
 5. scriptは失敗状態のLifeHubCore/LifeHubEdge stackをbuild前に検出する。まだstackがない場合は、以前の失敗deployで残りうるS3 bucket、DynamoDB table、Secrets Manager secret、CloudWatch log group、Aurora clusterの名前衝突をAWS作成前に確認する。Next static export後、CoreとEdgeの各RegionをCDK bootstrapしLifeHubCoreをdeployする。Aurora Express configurationはprivate VPCへの移行が非同期なので、migration Lambdaより前にRDS status=`available`、`VPCNetworkingEnabled=true`、`InternetAccessGatewayEnabled=false`になるまで待つ。条件を満たさない場合はmigrationとEdge deployを止める。migration LambdaはRails `db:create`で`lifehub_production`を作ってから`db:migrate`を実行し、その後LifeHubEdgeをdeployする。既定1,800 slotを超える値は、Spend limit設定後に`LIFEHUB_ALLOW_DB_WINDOW_LIMIT_ABOVE_DEFAULT=true`を明示しないとdeployを拒否する。静的buildはGoogle Fontsへの接続を必要としない。
 6. CDK deploy前に`npm ci`とTS build、frontend buildが通ることを確認する。DB変更は既存APIとの互換を保つexpand/contract migrationにする。
-7. AWSへdeployした後、CloudFront Free flat-rate + WAFをopt-inしたadvanced modeではWAF/API throttle、それ以外ではAPI throttle、DB-window gate、JWT、file upload/downloadを確認する。Auroraが600秒アイドル後に0 ACUへ戻ることをCloudWatch/RDS metricで確認する。
+7. AWSへdeployした後、CloudFront Free flat-rate + WAFをopt-inしたadvanced modeではWAF/API throttle、それ以外ではAPI throttle、DB-window gate、JWT、file upload/downloadを確認する。Auroraが3,600秒アイドル後に0 ACUへ戻ることをCloudWatch/RDS metricで確認する。
 8. AWS Budgets通知、CloudWatch alarm、月次slot枠、Spend limitを見直す。BudgetとalarmはこのCDK codeでは作成されない。
 
-frontendのproduction static exportは完了している。今回のAWS deploy attemptsはAurora Express API validationで失敗し、公開サイトはまだdeploy完了していない。Aurora、VPC、Lambda等の途中作成resourceはstack rollback/retainの状態を確認し、再deploy前に片付ける。最新変更後のinfra TypeScript buildとCore/Edge CDK synthは成功。RSpec等のtestは未実行。詳細はREADMEの「AWS deploy」を参照。
+2026-12-24 (JST) に `infra/bin/deploy.sh` で本番更新を完了した。LifeHubCoreとLifeHubEdgeは`UPDATE_COMPLETE`、Auroraは`available`、`MinCapacity=0`、`MaxCapacity=1`、`SecondsUntilAutoPause=3600`。APIとmigration Lambdaは`Active` / `Successful`で、deploy script内のmigrationも完了した。infra TypeScript build、CDK synth、frontend production buildを実行した。RSpec等のテストは未実行。Aurora設定後もDB停止前の最大1時間はcomputeを使う可能性があり、月1,800 slot gateはACU-hoursや請求額の上限ではない。詳細はREADMEの「AWS deploy」を参照。
 
 ## 12. エージェント向け変更対象一覧
 
@@ -237,7 +237,7 @@ frontendのproduction static exportは完了している。今回のAWS deploy a
 
 - Frontend: conditional static export、client-side auth guard、Query caching、Dashboard API consolidation、memo debounce、S3 presigned POST/download UI.
 - Rails: DDB monthly DB-window gate、unknown route pre-rejection、Lambda request後connection cleanup、production multipart/ActiveStorage route disable、S3 direct file metadata endpoints、DB migration handler. 公開登録はAPI Gateway throttleとDB window gateにより制限する。
-- Infra: private S3 frontend + OAC、アカウント種別に応じたCloudFront Free plan/WAFまたはPAYG、API Gateway HTTP API、Rails/migration Lambdas、isolated VPC、Aurora min0/max0.5/300s、DynamoDB window table、Gateway VPC endpoints、secrets, log retention.
+- Infra: private S3 frontend + OAC、アカウント種別に応じたCloudFront Free plan/WAFまたはPAYG、API Gateway HTTP API、Rails/migration Lambdas、isolated VPC、Aurora min0/max1/3600s、DynamoDB window table、Gateway VPC endpoints、secrets, log retention.
 - 対象外: AWS resourceの作成、AWS Budget/Spend limitのアカウント設定、既存`transactions` model/tableの削除、GitHub Actions deploy。
 
 ## 13. AWS参照資料
