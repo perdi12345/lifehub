@@ -58,8 +58,11 @@ module Api
         original_name = sanitized_filename(params[:filename])
         return render_error("対応していないファイル形式です") unless original_name
 
-        expected_size = Integer(params[:byte_size])
-        return render_error("ファイルサイズが不正です") unless expected_size.positive?
+        expected_size = parsed_upload_size(params[:byte_size])
+        unless expected_size&.positive?
+          Rails.logger.warn("S3 upload request had invalid byte_size (#{params[:byte_size].class})")
+          return render_error("ファイルサイズが不正です")
+        end
         return render_error("ファイルは100MB以下にしてください", status: :payload_too_large) if expected_size > MAX_FILE_UPLOAD_BYTES
         return render_error("保存容量またはファイル数の上限に達しました", status: :payload_too_large) if user_file_quota_exceeded?(expected_size)
 
@@ -84,8 +87,9 @@ module Api
           original_name: original_name,
           content_type: content_type,
         }, status: :created
-      rescue ArgumentError, TypeError
-        render_error("ファイルサイズが不正です")
+      rescue ArgumentError, TypeError => error
+        Rails.logger.warn("S3 upload setup failed: #{error.class}")
+        render_error("アップロードの準備に失敗しました", status: :bad_gateway)
       rescue Aws::DynamoDB::Errors::ServiceError => error
         Rails.logger.warn("S3 upload quota check failed: #{error.class}")
         render_error("アップロードの利用枠を確認できません", status: :service_unavailable)
@@ -226,6 +230,15 @@ module Api
         return unless CONTENT_TYPES_BY_EXTENSION.key?(File.extname(filename).downcase)
 
         filename
+      end
+
+      def parsed_upload_size(value)
+        case value
+        when Integer
+          value
+        when String
+          value.to_i if value.match?(/\A[0-9]+\z/)
+        end
       end
 
       def upload_uuid_for(key)

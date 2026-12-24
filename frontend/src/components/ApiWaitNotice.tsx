@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { getApiRequestCount, subscribeToApiRequestCount } from "@/lib/api";
 
-const API_WAIT_NOTICE_DELAY_MS = 2000;
+const API_WAIT_NOTICE_DELAY_MS = 3000;
 
 export default function ApiWaitNotice() {
   const activeRequestCount = useSyncExternalStore(

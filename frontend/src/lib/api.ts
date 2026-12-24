@@ -7,11 +7,13 @@ declare module "axios" {
   interface AxiosRequestConfig<D = any> {
     skipAuthRedirect?: boolean;
     lifehubRequestTracked?: boolean;
+    lifehubAuthToken?: string | null;
   }
 
   interface InternalAxiosRequestConfig<D = any> {
     skipAuthRedirect?: boolean;
     lifehubRequestTracked?: boolean;
+    lifehubAuthToken?: string | null;
   }
 }
 
@@ -94,6 +96,7 @@ const api = axios.create({
 // リクエストインターセプター（JWT トークンをヘッダーに付加）
 api.interceptors.request.use((config) => {
   const token = useAuthStore.getState().token;
+  config.lifehubAuthToken = token;
   if (token) config.headers.Authorization = `Bearer ${token}`;
   startTrackingApiRequest(config);
   return config;
@@ -114,6 +117,10 @@ api.interceptors.response.use(
       typeof window !== "undefined" &&
       !config?.skipAuthRedirect
     ) {
+      if (config?.lifehubAuthToken !== useAuthStore.getState().token) {
+        return Promise.reject(error);
+      }
+
       useAuthStore.getState().clearSession();
 
       if (!isPublicRoute(window.location.pathname) && !isRedirectingForUnauthorized) {

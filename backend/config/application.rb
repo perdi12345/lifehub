@@ -2,6 +2,7 @@ require_relative "boot"
 require "rails/all"
 
 Bundler.require(*Rails.groups)
+require_relative "../lib/watchpoint_traffic"
 require "lamby" if ENV["AWS_LAMBDA_FUNCTION_NAME"].present?
 
 module LifehubBackend
@@ -18,6 +19,8 @@ module LifehubBackend
 
     config.load_defaults 7.2
     config.api_only = true
+
+    config.middleware.insert_before 0, WatchpointTraffic::Middleware
 
     config.time_zone = "Tokyo"
     config.active_record.default_timezone = :local

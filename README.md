@@ -79,7 +79,7 @@ npm run dev
 
 AWS環境はまだ作成していません。実装した構成は、CloudFront + private S3 static site、API Gateway HTTP API + Rails Lambda、private Aurora PostgreSQL Serverless v2、DynamoDBのDB利用枠です。AWS新account planはリージョン横断できないため、単一のhome Region内でdeployし、CloudFront WAF/flat-rate planを使いません。従来型の拡張AWS accountは東京 + us-east-1の構成を選べます。詳細は[設計書](docs/architecture/aws-cost-controlled-serverless.md)を参照してください。
 
-Auroraが停止している間にAPIへ接続すると、再開まで初回応答が遅れることがあります。APIの応答待ちが2秒を超えると、フロントエンドにデータベース接続中の案内を表示します。
+Auroraが停止している間にAPIへ接続すると、再開まで初回応答が遅れることがあります。APIの応答待ちが3秒を超えると、フロントエンドにデータベース接続中の案内を表示します。DBへの接続がなくなってから10分後にAuroraが自動停止します。
 
 ### AWSアカウントの月額上限を先に確認
 

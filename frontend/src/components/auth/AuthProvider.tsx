@@ -32,6 +32,9 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const isRestoringUser = hasHydrated && Boolean(token) && status === "checking" && !user;
+  const isValidatingPublicSession =
+    hasHydrated && Boolean(token) && status === "authenticated" && isPublicAuthPage;
+  const isCheckingSession = isRestoringUser || isValidatingPublicSession;
 
   useEffect(() => {
     if (!hasHydrated) {
@@ -47,11 +50,56 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     }
 
     if (status === "authenticated") {
-      if (isPublicAuthPage) {
-        router.replace(getPostAuthRedirectPath(nextPath));
+      if (!isPublicAuthPage) {
+        return;
       }
 
-      return;
+      let cancelled = false;
+      setRestoreError(null);
+
+      const validateStoredSession = async () => {
+        try {
+          await api.get<User>("/me", { skipAuthRedirect: true });
+
+          if (cancelled) {
+            return;
+          }
+
+          const currentAuth = useAuthStore.getState();
+          if (currentAuth.token !== token || currentAuth.status !== "authenticated") {
+            return;
+          }
+
+          router.replace(getPostAuthRedirectPath(nextPath));
+        } catch (error) {
+          if (cancelled) {
+            return;
+          }
+
+          const currentAuth = useAuthStore.getState();
+          if (currentAuth.token !== token || currentAuth.status !== "authenticated") {
+            return;
+          }
+
+          if (axios.isAxiosError(error) && error.response?.status !== 401) {
+            setRestoreError(
+              getApiErrorMessage(
+                error,
+                "ログイン状態を確認できませんでした。接続を確認して再試行してください。"
+              )
+            );
+            return;
+          }
+
+          clearSession();
+        }
+      };
+
+      void validateStoredSession();
+
+      return () => {
+        cancelled = true;
+      };
     }
 
     if (status !== "checking" || user) {
@@ -76,6 +124,11 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
         }
       } catch (error) {
         if (cancelled) {
+          return;
+        }
+
+        const currentAuth = useAuthStore.getState();
+        if (currentAuth.token !== token || currentAuth.status !== "checking") {
           return;
         }
 
@@ -118,7 +171,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     restoreAttempt,
   ]);
 
-  if (isRestoringUser && restoreError) {
+  if (isCheckingSession && restoreError) {
     return (
       <>
         <div className="flex min-h-screen items-center justify-center bg-surface-muted px-4 dark:bg-slate-950">
