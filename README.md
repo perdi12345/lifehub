@@ -193,7 +193,7 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 | Method | Path | 内容 |
 | --- | --- | --- |
 | GET / POST | `/files` | ファイル一覧・アップロード（`multipart/form-data`） |
-| POST | `/files/direct_upload` | AWS: 署名付きS3 uploadを開始（1ファイル100MB以下） |
+| POST | `/files/direct_upload` | AWS: 署名付きS3 uploadを開始（1ファイル・アカウント合計ともに100MB以下） |
 | POST | `/files/complete` | AWS: S3 uploadを確認してmetadataを保存 |
 | GET | `/files/:id/download` | 署名付きdownload URLを取得 |
 | DELETE | `/files/:id` | ファイル削除 |
