@@ -203,7 +203,7 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 
 > 表中の各パスには `/api/v1` を付けてアクセスしてください。初期化 API はデータを削除するため、実行時には注意してください。
 
-AWSの署名upload URLは5分、download URLは15分で期限切れになります。基本ユーザーは全員、PDF、画像、CSV、テキスト、Office文書を1ファイル100MB以下・合計100MB・最大50ファイルまで保存できます。署名URL発行は1日10回までです。ローカル環境の`POST /files`も1ファイル・合計100MBの制限を適用し、multipart uploadを使用します。
+AWSの署名upload URLは5分、download URLは15分で期限切れになります。基本ユーザーは全員、PDF、画像（SVGを含む）、CSV、テキスト、Office文書を1ファイル100MB以下・合計100MB・最大50ファイルまで保存できます。署名URL発行は1日10回までです。ローカル環境の`POST /files`も1ファイル・合計100MBの制限を適用し、multipart uploadを使用します。
 
 ## 今後の改善候補
 

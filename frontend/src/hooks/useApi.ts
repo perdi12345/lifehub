@@ -20,9 +20,14 @@ import type {
   DirectUploadSession,
 } from "@/types";
 
+function invalidateDashboardQuery(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["dashboard"] });
+}
+
 function invalidateAssetQueries(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["assets"] });
   qc.invalidateQueries({ queryKey: ["asset_snapshots"] });
+  invalidateDashboardQuery(qc);
 }
 
 export function useDashboard() {
@@ -126,7 +131,10 @@ export function useCreateMemo() {
   return useMutation({
     mutationFn: (data: Partial<MemoForm>) =>
       api.post("/memos", { memo: data }).then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["memos"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["memos"] });
+      invalidateDashboardQuery(qc);
+    },
   });
 }
 
@@ -135,7 +143,10 @@ export function useUpdateMemo() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: Partial<MemoForm> }) =>
       api.put(`/memos/${id}`, { memo: data }).then((r) => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["memos"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["memos"] });
+      invalidateDashboardQuery(qc);
+    },
   });
 }
 
@@ -143,7 +154,10 @@ export function useDeleteMemo() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => api.delete(`/memos/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["memos"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["memos"] });
+      invalidateDashboardQuery(qc);
+    },
   });
 }
 
@@ -181,7 +195,10 @@ export function useUploadFile() {
       fd.append("file[file]", file);
       return api.post("/files", fd, { headers: { "Content-Type": "multipart/form-data" } }).then((r) => r.data);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["files"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["files"] });
+      invalidateDashboardQuery(qc);
+    },
   });
 }
 
@@ -196,7 +213,10 @@ export function useDeleteFile() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => api.delete(`/files/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["files"] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["files"] });
+      invalidateDashboardQuery(qc);
+    },
   });
 }
 
@@ -228,10 +248,12 @@ export function useResetRecords() {
 
       if (feature === "memos") {
         qc.invalidateQueries({ queryKey: ["memos"] });
+        invalidateDashboardQuery(qc);
       }
 
       if (feature === "files") {
         qc.invalidateQueries({ queryKey: ["files"] });
+        invalidateDashboardQuery(qc);
       }
     },
   });

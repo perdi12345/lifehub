@@ -16,6 +16,7 @@ module Api
         ".jpg" => "image/jpeg",
         ".pdf" => "application/pdf",
         ".png" => "image/png",
+        ".svg" => "image/svg+xml",
         ".txt" => "text/plain",
         ".webp" => "image/webp",
         ".xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -74,7 +75,7 @@ module Api
         upload_key = "pending/#{current_user.id}/#{SecureRandom.uuid}"
         post = s3_resource.bucket(s3_bucket).presigned_post(
           key: upload_key,
-          expires_in: PRESIGNED_URL_TTL.to_i,
+          signature_expiration: Time.current + PRESIGNED_URL_TTL,
           content_type: content_type,
           content_length_range: expected_size..expected_size,
           success_action_status: "201",

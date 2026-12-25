@@ -141,10 +141,6 @@ export function getApiErrorMessage(error: unknown, fallback = "保存に失敗�
       return "サーバーに接続できません。通信環境を確認して、もう一度お試しください。";
     }
 
-    if (error.response?.status === 502 || error.response?.status === 504) {
-      return "データベースを再開中の可能性があります。少し待ってから再試行してください。";
-    }
-
     const data = error.response?.data;
 
     if (typeof data?.error === "string") {
@@ -153,6 +149,10 @@ export function getApiErrorMessage(error: unknown, fallback = "保存に失敗�
 
     if (Array.isArray(data?.errors) && data.errors.length > 0) {
       return data.errors.map((message: unknown) => localizeApiMessage(String(message))).join("、");
+    }
+
+    if (error.response?.status === 502 || error.response?.status === 504) {
+      return "データベースを再開中の可能性があります。少し待ってから再試行してください。";
     }
 
     if (typeof data?.message === "string") {
