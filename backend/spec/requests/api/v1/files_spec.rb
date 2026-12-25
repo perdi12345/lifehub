@@ -1,0 +1,83 @@
+require "rails_helper"
+
+RSpec.describe "Api::V1::Files", type: :request do
+  let(:user) { create(:user) }
+  let(:headers) { sign_in_headers(user) }
+  let(:presigned_post) { double(url: "https://uploads.example.test", fields: { "key" => "pending/test" }) }
+  let(:s3_bucket) { double(presigned_post: presigned_post) }
+  let(:s3_resource) { double(bucket: s3_bucket) }
+
+  before do
+    allow_any_instance_of(Api::V1::FilesController).to receive(:direct_upload_available?).and_return(true)
+    allow_any_instance_of(Api::V1::FilesController).to receive(:s3_bucket).and_return("lifehub-test-bucket")
+    allow_any_instance_of(Api::V1::FilesController).to receive(:s3_resource).and_return(s3_resource)
+    allow_any_instance_of(Api::V1::FilesController).to receive(:upload_limiter)
+      .and_return(double(allow_upload?: true))
+  end
+
+  describe "POST /api/v1/files/direct_upload" do
+    [
+      ["JSON integer", 3.megabytes],
+      ["JSON integer-valued float", 3.megabytes.to_f],
+      ["digit string", "#{3.megabytes}"],
+    ].each do |description, byte_size|
+      it "accepts #{description} byte_size values" do
+        post "/api/v1/files/direct_upload",
+          params: { filename: "report.pdf", byte_size: byte_size }.to_json,
+          headers: headers
+
+        expect(response).to have_http_status(:created)
+        expect(JSON.parse(response.body)).to include("upload_url", "upload_fields", "key")
+      end
+    end
+
+    it "rejects fractional byte_size values before creating an S3 upload" do
+      post "/api/v1/files/direct_upload",
+        params: { filename: "report.pdf", byte_size: 3.5 }.to_json,
+        headers: headers
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(JSON.parse(response.body)["error"]).to eq("ファイルサイズが不正です")
+    end
+
+    it "rejects a file that would put the user's saved total above 100 MB" do
+      user.user_files.create!(
+        storage_key: "files/#{user.id}/existing.pdf",
+        storage_filename: "existing.pdf",
+        storage_content_type: "application/pdf",
+        storage_byte_size: 99.megabytes,
+        upload_completed_at: Time.current,
+      )
+
+      post "/api/v1/files/direct_upload",
+        params: { filename: "new.pdf", byte_size: 2.megabytes }.to_json,
+        headers: headers
+
+      expect(response).to have_http_status(:content_too_large)
+      expect(JSON.parse(response.body)["error"]).to eq("保存容量またはファイル数の上限に達しました")
+    end
+
+    it "counts Active Storage attachments toward the user's saved total" do
+      user_file = user.user_files.build
+      user_file.file.attach(io: StringIO.new("existing file"), filename: "existing.txt", content_type: "text/plain")
+      user_file.save!
+      user_file.file.blob.update_column(:byte_size, 99.megabytes)
+
+      post "/api/v1/files/direct_upload",
+        params: { filename: "new.pdf", byte_size: 2.megabytes }.to_json,
+        headers: headers
+
+      expect(response).to have_http_status(:content_too_large)
+      expect(JSON.parse(response.body)["error"]).to eq("保存容量またはファイル数の上限に達しました")
+    end
+
+    it "rejects a file above the per-file 100 MB limit" do
+      post "/api/v1/files/direct_upload",
+        params: { filename: "large.pdf", byte_size: 100.megabytes + 1 }.to_json,
+        headers: headers
+
+      expect(response).to have_http_status(:content_too_large)
+      expect(JSON.parse(response.body)["error"]).to eq("ファイルは100MB以下にしてください")
+    end
+  end
+end

@@ -34,11 +34,11 @@ module Api
 
         upload = params.dig(:file, :file) || params[:file]
         return render_error("ファイルがありません") unless upload
-        return render_error("ファイルは100MB以下にしてください", status: :payload_too_large) if upload.size > MAX_FILE_UPLOAD_BYTES
+        return render_error("ファイルは100MB以下にしてください", status: :content_too_large) if upload.size > MAX_FILE_UPLOAD_BYTES
 
         user_file = nil
         current_user.with_lock do
-          return render_error("保存容量またはファイル数の上限に達しました", status: :payload_too_large) if user_file_quota_exceeded?(upload.size)
+          return render_error("保存容量またはファイル数の上限に達しました", status: :content_too_large) if user_file_quota_exceeded?(upload.size)
 
           user_file = current_user.user_files.build
           user_file.file.attach(upload)
@@ -60,11 +60,15 @@ module Api
 
         expected_size = parsed_upload_size(params[:byte_size])
         unless expected_size&.positive?
-          Rails.logger.warn("S3 upload request had invalid byte_size (#{params[:byte_size].class})")
+          invalid_size = params[:byte_size]
+          Rails.logger.warn(
+            "S3 upload request had invalid byte_size " \
+            "(#{invalid_size.class}, value=#{invalid_size.inspect[0, 32]})",
+          )
           return render_error("ファイルサイズが不正です")
         end
-        return render_error("ファイルは100MB以下にしてください", status: :payload_too_large) if expected_size > MAX_FILE_UPLOAD_BYTES
-        return render_error("保存容量またはファイル数の上限に達しました", status: :payload_too_large) if user_file_quota_exceeded?(expected_size)
+        return render_error("ファイルは100MB以下にしてください", status: :content_too_large) if expected_size > MAX_FILE_UPLOAD_BYTES
+        return render_error("保存容量またはファイル数の上限に達しました", status: :content_too_large) if user_file_quota_exceeded?(expected_size)
 
         content_type = CONTENT_TYPES_BY_EXTENSION.fetch(File.extname(original_name).downcase)
         upload_key = "pending/#{current_user.id}/#{SecureRandom.uuid}"
@@ -125,7 +129,7 @@ module Api
           user_file = current_user.user_files.find_by(storage_key: permanent_key)
           unless user_file
             if user_file_quota_exceeded?(pending_object.content_length)
-              return render_error("保存容量またはファイル数の上限に達しました", status: :payload_too_large)
+              return render_error("保存容量またはファイル数の上限に達しました", status: :content_too_large)
             end
 
             s3_client.copy_object(
