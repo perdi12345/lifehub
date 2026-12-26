@@ -3,7 +3,78 @@ export interface User {
   id: number;
   email: string;
   name: string;
+  role: UserRole;
+  suspended_at: string | null;
   created_at: string;
+}
+
+export type UserRole = "member" | "admin" | "super_admin";
+
+export interface AdminOverview {
+  user_count: number;
+  asset_item_count: number;
+  asset_snapshot_count: number;
+  transaction_count: number;
+  memo_count: number;
+  file_count: number;
+  file_storage_bytes: number;
+}
+
+export interface AdminUser extends User {
+  asset_item_count?: number;
+  asset_snapshot_count?: number;
+  transaction_count?: number;
+  memo_count?: number;
+  file_count?: number;
+  file_storage_bytes?: number;
+}
+
+export interface AdminUserPage {
+  users: AdminUser[];
+  meta: {
+    page: number;
+    per_page: number;
+    total_count: number;
+    total_pages: number;
+  };
+}
+
+export interface UserOperationLog {
+  id: number;
+  user_id: number | null;
+  user_email: string;
+  http_method: string;
+  endpoint: string;
+  status: number;
+  occurred_at: string;
+}
+
+export interface UserOperationLogPage {
+  logs: UserOperationLog[];
+  meta: {
+    page: number;
+    per_page: number;
+    total_count: number;
+    total_pages: number;
+  };
+}
+
+export interface AccessCountRow {
+  date: string;
+  count: number;
+}
+
+export interface AccessEndpointCount {
+  http_method: string;
+  endpoint: string;
+  count: number;
+}
+
+export interface AdminAccessCounts {
+  days: number;
+  total_count: number;
+  by_day: AccessCountRow[];
+  by_endpoint: AccessEndpointCount[];
 }
 
 export interface AuthResponse {

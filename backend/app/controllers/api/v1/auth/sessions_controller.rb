@@ -6,6 +6,7 @@ module Api
         skip_before_action :verify_signed_out_user, only: :destroy
 
         def destroy
+          request.env["lifehub.operation_log_user"] = current_user
           request.session_options[:skip] = true
           super
         end
@@ -19,6 +20,8 @@ module Api
               id:         resource.id,
               email:      resource.email,
               name:       resource.name,
+              role:       resource.role,
+              suspended_at: resource.suspended_at,
               created_at: resource.created_at,
             },
           }, status: :ok

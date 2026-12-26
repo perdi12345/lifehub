@@ -25,6 +25,8 @@ module Api
                 id:         resource.id,
                 email:      resource.email,
                 name:       resource.name,
+                role:       resource.role,
+                suspended_at: resource.suspended_at,
                 created_at: resource.created_at,
               },
             }, status: :created

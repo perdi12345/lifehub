@@ -24,7 +24,18 @@ RSpec.describe "Api::V1::Auth", type: :request do
       body = JSON.parse(response.body)
       expect(body["message"]).to eq("アカウントを作成しました")
       expect(body.dig("data", "email")).to eq("signup@example.com")
+      expect(body.dig("data", "role")).to eq("member")
       expect(body.dig("data", "created_at")).to be_present
+    end
+
+    it "assigns super admin to the fixed email during public registration" do
+      params[:user][:email] = "ADMIN@LifeHubs.com"
+
+      post "/api/v1/auth", params: params.to_json, headers: json_headers
+
+      expect(response).to have_http_status(:created)
+      expect(User.find_by!(email: "admin@lifehubs.com").role).to eq("super_admin")
+      expect(JSON.parse(response.body).dig("data", "role")).to eq("super_admin")
     end
   end
 
@@ -42,6 +53,7 @@ RSpec.describe "Api::V1::Auth", type: :request do
       body = JSON.parse(response.body)
       expect(body["message"]).to eq("ログインしました")
       expect(body.dig("data", "email")).to eq(user.email)
+      expect(body.dig("data", "role")).to eq("member")
     end
   end
 
@@ -56,6 +68,7 @@ RSpec.describe "Api::V1::Auth", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(JSON.parse(response.body)["message"]).to eq("ログアウトしました")
+      expect(UserOperationLog.order(:id).last.user_email).to eq(user.email)
 
       get "/api/v1/me", headers: json_headers("Authorization" => token)
       expect(response).to have_http_status(:unauthorized)
@@ -74,6 +87,7 @@ RSpec.describe "Api::V1::Auth", type: :request do
       expect(body["email"]).to eq(user.email)
       expect(body["name"]).to eq(user.name)
       expect(body["created_at"]).to be_present
+      expect(body["role"]).to eq("member")
     end
   end
 

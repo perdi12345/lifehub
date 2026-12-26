@@ -10,14 +10,22 @@ import {
   Settings,
   ChevronRight,
   X,
+  ShieldCheck,
+  ScrollText,
 } from "lucide-react";
 import BrandLogo from "@/components/layout/BrandLogo";
+import { useAuthStore } from "@/stores/authStore";
 
 const navItems = [
   { href: "/dashboard",  label: "ダッシュボード", icon: LayoutDashboard },
   { href: "/money",      label: "資産管理",       icon: Wallet },
   { href: "/memos",      label: "メモ",           icon: StickyNote },
   { href: "/files",      label: "ファイル管理",   icon: FolderOpen },
+];
+
+const adminNavItems = [
+  { href: "/admin", label: "管理者ページ", icon: ShieldCheck },
+  { href: "/admin/logs", label: "ログ", icon: ScrollText },
 ];
 
 interface Props {
@@ -27,6 +35,10 @@ interface Props {
 
 export default function Sidebar({ open, onClose }: Props) {
   const pathname = usePathname();
+  const user = useAuthStore((state) => state.user);
+  const visibleNavItems = user?.role && user.role !== "member"
+    ? [...navItems, ...adminNavItems]
+    : navItems;
 
   return (
     <>
@@ -54,7 +66,7 @@ export default function Sidebar({ open, onClose }: Props) {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {navItems.map(({ href, label, icon: Icon }) => {
+          {visibleNavItems.map(({ href, label, icon: Icon }) => {
             const active = pathname === href || pathname.startsWith(href + "/");
 
             return (

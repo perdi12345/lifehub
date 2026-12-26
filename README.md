@@ -166,6 +166,8 @@ API のベースパスは `/api/v1` です。
 ログイン時の JWT は `Authorization: Bearer <token>` 形式で扱います。トークンの保持期間や保存方法は認証設定・クライアント実装に依存します。
 AWS productionでも新規登録できます。登録APIはAPI Gatewayのレート制限と月間DB利用枠の対象です。DB利用枠に達した場合は、翌月の枠更新まで登録を含むDB利用APIが利用できなくなります。
 
+`admin@lifehubs.com` で通常のユーザー登録を完了すると、そのアカウントには `super_admin` 権限が自動付与されます。パスワードは登録フォームで設定します。現在の登録フローにはメール所有確認がないため、このメールアドレスを先に登録した人がスーパー管理者になる可能性があります。公開登録を使う前にメール所有確認の追加を検討してください。
+
 ### 資産管理
 
 | Method | Path | 内容 |
@@ -200,6 +202,24 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 | DELETE | `/records/assets` | 資産項目・記録の初期化 |
 | DELETE | `/records/memos` | メモの初期化 |
 | DELETE | `/records/files` | ファイルの初期化 |
+
+### 管理者
+
+管理 API はすべて `/api/v1/admin` 配下で、Rails 側で管理者権限を検証します。一般ユーザーは利用できません。`admin` は一般ユーザーの停止・再開・削除を行え、`super_admin` は管理者の管理とロール変更も行えます。スーパー管理者自身は停止・削除・降格できません。
+
+| Method | Path | 内容 |
+| --- | --- | --- |
+| GET | `/admin/overview` | 全体のユーザー・資産・取引・メモ・ファイル件数と保存容量 |
+| GET | `/admin/users` | ユーザー一覧、名前・メール検索、ページング |
+| GET | `/admin/users/:id` | ユーザー詳細とデータ件数・保存容量 |
+| POST | `/admin/users/:id/suspend` | ユーザー停止と JWT 失効 |
+| POST | `/admin/users/:id/reactivate` | ユーザー再開 |
+| PATCH | `/admin/users/:id/role` | スーパー管理者による `member` / `admin` の変更 |
+| DELETE | `/admin/users/:id` | ユーザーと関連データ・保存ファイルの削除 |
+| GET | `/admin/user_operation_logs` | 登録や変更などのユーザー操作ログ |
+| GET | `/admin/access_counts` | GET を含む API アクセス数の日別・endpoint 別集計 |
+
+ユーザー操作ログにはリクエスト本文を保存せず、管理 API の操作も含みません。アクセスログは日付・HTTP メソッド・endpoint ごとに集計し、管理 API を含みますが OPTIONS preflight は含みません。管理ページは `/admin`、ログページは `/admin/logs` です。
 
 > 表中の各パスには `/api/v1` を付けてアクセスしてください。初期化 API はデータを削除するため、実行時には注意してください。
 

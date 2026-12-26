@@ -10,9 +10,20 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_24_000000) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_26_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
+
+  create_table "access_count_logs", force: :cascade do |t|
+    t.date "access_date", null: false
+    t.string "http_method", null: false
+    t.string "endpoint", null: false
+    t.bigint "request_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["access_date", "http_method", "endpoint"], name: "index_access_count_logs_on_day_method_endpoint", unique: true
+    t.index ["access_date"], name: "index_access_count_logs_on_access_date"
+  end
 
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
@@ -112,6 +123,20 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_000000) do
     t.index ["user_id"], name: "index_user_files_on_user_id"
   end
 
+  create_table "user_operation_logs", force: :cascade do |t|
+    t.bigint "user_id"
+    t.string "user_email", default: "", null: false
+    t.string "http_method", null: false
+    t.string "endpoint", null: false
+    t.integer "status", null: false
+    t.datetime "occurred_at", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["endpoint"], name: "index_user_operation_logs_on_endpoint"
+    t.index ["occurred_at", "id"], name: "index_user_operation_logs_on_occurred_at_and_id"
+    t.index ["user_id"], name: "index_user_operation_logs_on_user_id"
+  end
+
   create_table "users", force: :cascade do |t|
     t.string "name", default: "", null: false
     t.string "email", default: "", null: false
@@ -122,9 +147,12 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_000000) do
     t.string "jti", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "role", default: "member", null: false
+    t.datetime "suspended_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["jti"], name: "index_users_on_jti", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
+    t.index ["role"], name: "index_users_on_role"
   end
 
   create_table "watchpoint_traffic_buckets", force: :cascade do |t|
@@ -143,4 +171,5 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_24_000000) do
   add_foreign_key "memos", "users"
   add_foreign_key "transactions", "users"
   add_foreign_key "user_files", "users"
+  add_foreign_key "user_operation_logs", "users", on_delete: :nullify
 end
