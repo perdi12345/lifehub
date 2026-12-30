@@ -12,6 +12,7 @@ import {
   X,
   ShieldCheck,
   ScrollText,
+  Users,
 } from "lucide-react";
 import BrandLogo from "@/components/layout/BrandLogo";
 import { useAuthStore } from "@/stores/authStore";
@@ -25,6 +26,7 @@ const navItems = [
 
 const adminNavItems = [
   { href: "/admin", label: "管理者ページ", icon: ShieldCheck },
+  { href: "/admin/visitors", label: "訪問者", icon: Users },
   { href: "/admin/logs", label: "ログ", icon: ScrollText },
 ];
 

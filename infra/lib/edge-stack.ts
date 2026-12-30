@@ -3,6 +3,8 @@ import * as cdk from "aws-cdk-lib";
 import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
+import * as route53 from "aws-cdk-lib/aws-route53";
+import * as route53Targets from "aws-cdk-lib/aws-route53-targets";
 import * as s3 from "aws-cdk-lib/aws-s3";
 import * as s3deploy from "aws-cdk-lib/aws-s3-deployment";
 import * as wafv2 from "aws-cdk-lib/aws-wafv2";
@@ -230,5 +232,26 @@ export class EdgeStack extends cdk.Stack {
 
     new cdk.CfnOutput(this, "DistributionDomain", { value: this.distribution.domainName });
     new cdk.CfnOutput(this, "FrontendBucketName", { value: frontendBucket.bucketName });
+
+    if (props.customDomainName) {
+      const hostedZone = new route53.PublicHostedZone(this, "CustomDomainHostedZone", {
+        zoneName: props.customDomainName,
+      });
+
+      new route53.ARecord(this, "CustomDomainAliasA", {
+        zone: hostedZone,
+        target: route53.RecordTarget.fromAlias(new route53Targets.CloudFrontTarget(this.distribution)),
+      });
+
+      new route53.AaaaRecord(this, "CustomDomainAliasAaaa", {
+        zone: hostedZone,
+        target: route53.RecordTarget.fromAlias(new route53Targets.CloudFrontTarget(this.distribution)),
+      });
+
+      new cdk.CfnOutput(this, "CustomDomainNameServers", {
+        value: cdk.Fn.join(",", hostedZone.hostedZoneNameServers ?? []),
+        description: "Set these name servers at the domain registrar after copying existing DNS records.",
+      });
+    }
   }
 }

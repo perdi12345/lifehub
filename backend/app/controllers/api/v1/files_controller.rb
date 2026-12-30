@@ -4,8 +4,8 @@ require "securerandom"
 module Api
   module V1
     class FilesController < ApplicationController
-      MAX_FILE_UPLOAD_BYTES = 100.megabytes
-      MAX_USER_FILE_BYTES = 100.megabytes
+      MAX_FILE_UPLOAD_BYTES = 1.gigabyte
+      MAX_USER_FILE_BYTES = 1.gigabyte
       MAX_USER_FILE_COUNT = 50
       PRESIGNED_URL_TTL = 5.minutes
       DOWNLOAD_URL_TTL = 15.minutes
@@ -35,7 +35,7 @@ module Api
 
         upload = params.dig(:file, :file) || params[:file]
         return render_error("ファイルがありません") unless upload
-        return render_error("ファイルは100MB以下にしてください", status: :content_too_large) if upload.size > MAX_FILE_UPLOAD_BYTES
+        return render_error("ファイルは1GB以下にしてください", status: :content_too_large) if upload.size > MAX_FILE_UPLOAD_BYTES
 
         user_file = nil
         current_user.with_lock do
@@ -68,7 +68,7 @@ module Api
           )
           return render_error("ファイルサイズが不正です")
         end
-        return render_error("ファイルは100MB以下にしてください", status: :content_too_large) if expected_size > MAX_FILE_UPLOAD_BYTES
+        return render_error("ファイルは1GB以下にしてください", status: :content_too_large) if expected_size > MAX_FILE_UPLOAD_BYTES
         return render_error("保存容量またはファイル数の上限に達しました", status: :content_too_large) if user_file_quota_exceeded?(expected_size)
 
         content_type = CONTENT_TYPES_BY_EXTENSION.fetch(File.extname(original_name).downcase)

@@ -19,6 +19,7 @@ import type {
   DashboardData,
   DirectUploadSession,
   AdminAccessCounts,
+  AdminVisitors,
   AdminOverview,
   AdminUser,
   AdminUserPage,
@@ -343,5 +344,13 @@ export function useAdminAccessCounts(days = 30) {
     queryKey: ["admin", "access_counts", days],
     queryFn: () =>
       api.get("/admin/access_counts", { params: { days } }).then((response) => response.data),
+  });
+}
+
+export function useAdminVisitors(date: string) {
+  return useQuery<AdminVisitors>({
+    queryKey: ["admin", "visitors", date],
+    queryFn: () =>
+      api.get("/admin/visitors", { params: { date } }).then((response) => response.data),
   });
 }

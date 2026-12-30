@@ -35,11 +35,11 @@ RSpec.describe "Api::V1::Files", type: :request do
       end
     end
 
-    it "creates a five-minute signed POST policy without contacting AWS" do
+    it "creates a five-minute signed POST policy for a one-GB file without contacting AWS" do
       requested_at = Time.current
 
       post "/api/v1/files/direct_upload",
-        params: { filename: "report.pdf", byte_size: 3.megabytes }.to_json,
+        params: { filename: "report.pdf", byte_size: 1.gigabyte }.to_json,
         headers: headers
 
       upload = JSON.parse(response.body)
@@ -47,7 +47,7 @@ RSpec.describe "Api::V1::Files", type: :request do
 
       expect(response).to have_http_status(:created)
       expect(Time.iso8601(policy.fetch("expiration"))).to be_within(2.seconds).of(requested_at + 5.minutes)
-      expect(policy.fetch("conditions")).to include(["content-length-range", 3.megabytes, 3.megabytes])
+      expect(policy.fetch("conditions")).to include(["content-length-range", 1.gigabyte, 1.gigabyte])
     end
 
     it "accepts SVG files as image/svg+xml" do
@@ -68,12 +68,12 @@ RSpec.describe "Api::V1::Files", type: :request do
       expect(JSON.parse(response.body)["error"]).to eq("ファイルサイズが不正です")
     end
 
-    it "rejects a file that would put the user's saved total above 100 MB" do
+    it "rejects a file that would put the user's saved total above 1 GB" do
       user.user_files.create!(
         storage_key: "files/#{user.id}/existing.pdf",
         storage_filename: "existing.pdf",
         storage_content_type: "application/pdf",
-        storage_byte_size: 99.megabytes,
+        storage_byte_size: 1.gigabyte - 1.megabyte,
         upload_completed_at: Time.current,
       )
 
@@ -83,6 +83,22 @@ RSpec.describe "Api::V1::Files", type: :request do
 
       expect(response).to have_http_status(:content_too_large)
       expect(JSON.parse(response.body)["error"]).to eq("保存容量またはファイル数の上限に達しました")
+    end
+
+    it "allows the user's saved total to reach 1 GB exactly" do
+      user.user_files.create!(
+        storage_key: "files/#{user.id}/existing.pdf",
+        storage_filename: "existing.pdf",
+        storage_content_type: "application/pdf",
+        storage_byte_size: 1.gigabyte - 1.megabyte,
+        upload_completed_at: Time.current,
+      )
+
+      post "/api/v1/files/direct_upload",
+        params: { filename: "new.pdf", byte_size: 1.megabyte }.to_json,
+        headers: headers
+
+      expect(response).to have_http_status(:created)
     end
 
     it "counts Active Storage attachments toward the user's saved total" do
@@ -99,13 +115,30 @@ RSpec.describe "Api::V1::Files", type: :request do
       expect(JSON.parse(response.body)["error"]).to eq("保存容量またはファイル数の上限に達しました")
     end
 
-    it "rejects a file above the per-file 100 MB limit" do
+    it "rejects a file above the per-file 1 GB limit" do
       post "/api/v1/files/direct_upload",
-        params: { filename: "large.pdf", byte_size: 100.megabytes + 1 }.to_json,
+        params: { filename: "large.pdf", byte_size: 1.gigabyte + 1 }.to_json,
         headers: headers
 
       expect(response).to have_http_status(:content_too_large)
-      expect(JSON.parse(response.body)["error"]).to eq("ファイルは100MB以下にしてください")
+      expect(JSON.parse(response.body)["error"]).to eq("ファイルは1GB以下にしてください")
+    end
+
+    it "rejects an S3 object above the per-file 1 GB limit at completion" do
+      upload_key = "pending/#{user.id}/#{SecureRandom.uuid}"
+      s3_client = double("S3 client")
+      allow_any_instance_of(Api::V1::FilesController).to receive(:s3_client).and_return(s3_client)
+      allow(s3_client).to receive(:head_object).with(bucket: "lifehub-test-bucket", key: upload_key)
+        .and_return(double(content_length: 1.gigabyte + 1, content_type: "application/pdf"))
+      allow(s3_client).to receive(:delete_object).with(bucket: "lifehub-test-bucket", key: upload_key)
+
+      post "/api/v1/files/complete",
+        params: { key: upload_key, original_name: "large.pdf" }.to_json,
+        headers: headers
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(JSON.parse(response.body)["error"]).to eq("アップロード内容を確認できませんでした")
+      expect(s3_client).to have_received(:delete_object).with(bucket: "lifehub-test-bucket", key: upload_key)
     end
   end
 end

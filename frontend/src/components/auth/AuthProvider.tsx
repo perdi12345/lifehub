@@ -6,7 +6,6 @@ import axios from "axios";
 import api, { getApiErrorMessage } from "@/lib/api";
 import {
   buildLoginRedirectPath,
-  getPostAuthRedirectPath,
   isPublicAuthPath,
   isPublicRoute,
 } from "@/lib/auth";
@@ -19,7 +18,6 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const search = searchParams.toString();
-  const nextPath = searchParams.get("next");
   const isPublicAuthPage = isPublicAuthPath(pathname);
   const isPublicPath = isPublicRoute(pathname);
 
@@ -31,14 +29,18 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const clearSession = useAuthStore((state) => state.clearSession);
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
-  const isRestoringUser = hasHydrated && Boolean(token) && status === "checking" && !user;
-  const isRefreshingUserRole = hasHydrated && Boolean(token) && status === "authenticated" && Boolean(user) && !user?.role;
-  const isValidatingPublicSession =
-    hasHydrated && Boolean(token) && status === "authenticated" && isPublicAuthPage;
-  const isCheckingSession = isRestoringUser || isRefreshingUserRole || isValidatingPublicSession;
+  const isRestoringUser = !isPublicAuthPage && hasHydrated && Boolean(token) && status === "checking" && !user;
+  const isRefreshingUserRole =
+    !isPublicAuthPage && hasHydrated && Boolean(token) && status === "authenticated" && Boolean(user) && !user?.role;
+  const isCheckingSession = isRestoringUser || isRefreshingUserRole;
 
   useEffect(() => {
     if (!hasHydrated) {
+      return;
+    }
+
+    // ログイン画面では保存済みJWTの検証や自動復帰を行わない。
+    if (isPublicAuthPage) {
       return;
     }
 
@@ -51,94 +53,41 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     }
 
     if (status === "authenticated") {
-      if (!isPublicAuthPage) {
-        if (user?.role) {
-          return;
-        }
-
-        let cancelled = false;
-        setRestoreError(null);
-
-        const refreshStoredUser = async () => {
-          try {
-            const response = await api.get<User>("/me", { skipAuthRedirect: true });
-            if (cancelled) return;
-
-            const currentAuth = useAuthStore.getState();
-            if (currentAuth.token === token && currentAuth.status === "authenticated") {
-              setCurrentUser(response.data);
-            }
-          } catch (error) {
-            if (cancelled) return;
-
-            const currentAuth = useAuthStore.getState();
-            if (currentAuth.token !== token || currentAuth.status !== "authenticated") return;
-
-            if (axios.isAxiosError(error) && ![401, 403].includes(error.response?.status ?? 0)) {
-              setRestoreError(
-                getApiErrorMessage(error, "ユーザー情報を確認できませんでした。接続を確認して再試行してください.")
-              );
-              return;
-            }
-
-            clearSession();
-            router.replace(buildLoginRedirectPath(pathname, search ? `?${search}` : ""));
-          }
-        };
-
-        void refreshStoredUser();
-
-        return () => {
-          cancelled = true;
-        };
-      }
-
-      if (!isPublicAuthPage) {
+      if (user?.role) {
         return;
       }
 
       let cancelled = false;
       setRestoreError(null);
 
-      const validateStoredSession = async () => {
+      const refreshStoredUser = async () => {
         try {
-          await api.get<User>("/me", { skipAuthRedirect: true });
-
-          if (cancelled) {
-            return;
-          }
+          const response = await api.get<User>("/me", { skipAuthRedirect: true });
+          if (cancelled) return;
 
           const currentAuth = useAuthStore.getState();
-          if (currentAuth.token !== token || currentAuth.status !== "authenticated") {
-            return;
+          if (currentAuth.token === token && currentAuth.status === "authenticated") {
+            setCurrentUser(response.data);
           }
-
-          router.replace(getPostAuthRedirectPath(nextPath));
         } catch (error) {
-          if (cancelled) {
-            return;
-          }
+          if (cancelled) return;
 
           const currentAuth = useAuthStore.getState();
-          if (currentAuth.token !== token || currentAuth.status !== "authenticated") {
-            return;
-          }
+          if (currentAuth.token !== token || currentAuth.status !== "authenticated") return;
 
-          if (axios.isAxiosError(error) && error.response?.status !== 401) {
+          if (axios.isAxiosError(error) && ![401, 403].includes(error.response?.status ?? 0)) {
             setRestoreError(
-              getApiErrorMessage(
-                error,
-                "ログイン状態を確認できませんでした。接続を確認して再試行してください。"
-              )
+              getApiErrorMessage(error, "ユーザー情報を確認できませんでした。接続を確認して再試行してください.")
             );
             return;
           }
 
           clearSession();
+          router.replace(buildLoginRedirectPath(pathname, search ? `?${search}` : ""));
         }
       };
 
-      void validateStoredSession();
+      void refreshStoredUser();
 
       return () => {
         cancelled = true;
@@ -161,10 +110,6 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
         }
 
         setCurrentUser(response.data);
-
-        if (isPublicAuthPage) {
-          router.replace(getPostAuthRedirectPath(nextPath));
-        }
       } catch (error) {
         if (cancelled) {
           return;
@@ -203,7 +148,6 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     hasHydrated,
     isPublicAuthPage,
     isPublicPath,
-    nextPath,
     pathname,
     router,
     search,

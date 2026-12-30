@@ -14,6 +14,7 @@ class User < ApplicationRecord
   has_many :memos,        dependent: :destroy
   has_many :user_files,   dependent: :destroy
   has_many :user_operation_logs, dependent: :nullify
+  has_many :user_access_count_logs, dependent: :nullify
 
   validates :name, presence: true
   validates :role, inclusion: { in: ROLES }

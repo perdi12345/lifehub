@@ -164,8 +164,23 @@
 
   @media (max-width: 1023px) {
     .app-shell {
-      height: 100vh;
-      height: 100dvh;
+      height: auto;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overflow: visible;
+    }
+
+    .app-shell > div {
+      min-height: 100vh;
+      min-height: 100dvh;
+    }
+
+    .app-shell main {
+      flex: 0 0 auto;
+      min-height: calc(100vh - 4rem);
+      min-height: calc(100dvh - 4rem);
+      overflow-y: visible;
+      overscroll-behavior: auto;
     }
   }
 

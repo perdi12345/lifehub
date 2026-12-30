@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -28,12 +28,18 @@ export default function RegisterPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
+  const clearSession = useAuthStore((s) => s.clearSession);
+  const hasHydrated = useAuthStore((s) => s.hasHydrated);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Form>({
     resolver: zodResolver(schema),
     mode: "onBlur",
   });
+
+  useEffect(() => {
+    if (hasHydrated) clearSession();
+  }, [clearSession, hasHydrated]);
 
   if (!IS_REGISTRATION_ENABLED) {
     return (
@@ -51,6 +57,8 @@ export default function RegisterPage() {
   }
 
   const onSubmit = async (data: Form) => {
+    clearSession();
+
     try {
       const r = await api.post<AuthResponse>(
         "/auth",
