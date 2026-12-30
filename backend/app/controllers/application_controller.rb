@@ -1,5 +1,6 @@
 class ApplicationController < ActionController::API
   before_action :authenticate_user!
+  before_action :reject_suspended_user!
 
   include Rails.application.routes.url_helpers
 
@@ -27,5 +28,11 @@ class ApplicationController < ActionController::API
 
   def render_errors(record, status: :unprocessable_entity)
     render json: { error: record.errors.full_messages.join(", ") }, status: status
+  end
+
+  def reject_suspended_user!
+    return unless current_user&.suspended?
+
+    render_error("このアカウントは停止中です", status: :forbidden)
   end
 end

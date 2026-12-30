@@ -50,7 +50,7 @@ export default function LoginPage() {
   return (
     <div className="auth-page flex min-h-screen items-center justify-center bg-surface-muted px-4 py-8 dark:bg-slate-950 sm:p-6">
       <div className="w-full max-w-sm">
-        <div className="mb-6 text-center sm:mb-8">
+        <div className="mb-6 text-center cursor-pointer sm:mb-8" onClick={() => router.push("/")}>
           <BrandLogo size="lg" />
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">ログインして続ける</p>
         </div>

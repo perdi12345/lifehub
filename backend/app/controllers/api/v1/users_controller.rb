@@ -35,6 +35,8 @@ module Api
           id: user.id,
           email: user.email,
           name: user.name,
+          role: user.role,
+          suspended_at: user.suspended_at,
           created_at: user.created_at,
         }
       end

@@ -108,6 +108,47 @@ if ! account_id="$(aws sts get-caller-identity --region "$core_region" --query A
   echo "Could not read the active AWS account; check AWS CLI connectivity and authentication. No deployment was started." >&2
   exit 1
 fi
+
+if [[ -n "${LIFEHUB_CUSTOM_DOMAIN_NAME:-}" || -n "${LIFEHUB_CLOUDFRONT_CERTIFICATE_ARN:-}" ]]; then
+  if [[ -z "${LIFEHUB_CUSTOM_DOMAIN_NAME:-}" || -z "${LIFEHUB_CLOUDFRONT_CERTIFICATE_ARN:-}" ]]; then
+    echo "Set both LIFEHUB_CUSTOM_DOMAIN_NAME and LIFEHUB_CLOUDFRONT_CERTIFICATE_ARN, or leave both unset." >&2
+    exit 1
+  fi
+  if [[ "${LIFEHUB_CLOUDFRONT_CERTIFICATE_ARN}" != "arn:aws:acm:us-east-1:${account_id}:certificate/"* ]]; then
+    echo "LIFEHUB_CLOUDFRONT_CERTIFICATE_ARN must be an ACM certificate ARN from this account in us-east-1." >&2
+    exit 1
+  fi
+  if ! certificate_details="$(aws acm describe-certificate \
+    --region us-east-1 \
+    --certificate-arn "$LIFEHUB_CLOUDFRONT_CERTIFICATE_ARN" \
+    --query 'Certificate.{Status:Status,Names:SubjectAlternativeNames}' \
+    --output json 2>/dev/null)"; then
+    echo "Could not inspect the CloudFront certificate in us-east-1. Confirm account access to that Region and acm:DescribeCertificate; no deployment was started." >&2
+    exit 1
+  fi
+  certificate_check="$(LIFEHUB_DOMAIN_NAME="$LIFEHUB_CUSTOM_DOMAIN_NAME" node -e '
+let input = "";
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (chunk) => { input += chunk; });
+process.stdin.on("end", () => {
+  const certificate = JSON.parse(input);
+  const domain = process.env.LIFEHUB_DOMAIN_NAME;
+  const matches = (certificate.Names ?? []).some((name) =>
+    name === domain || (
+      name.startsWith("*.") &&
+      domain.endsWith(name.slice(1)) &&
+      domain.split(".").length === name.split(".").length
+    )
+  );
+  process.stdout.write(`${certificate.Status}:${matches}`);
+});
+' <<< "$certificate_details")"
+  if [[ "$certificate_check" != "ISSUED:true" ]]; then
+    echo "The CloudFront certificate is not ISSUED for ${LIFEHUB_CUSTOM_DOMAIN_NAME} (${certificate_check}). Finish DNS validation or use a matching certificate; no deployment was started." >&2
+    exit 1
+  fi
+fi
+
 resource_conflicts=()
 
 record_if_resource_exists() {

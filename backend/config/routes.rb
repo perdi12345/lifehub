@@ -17,6 +17,19 @@ Rails.application.routes.draw do
       get "dashboard", to: "dashboard#show"
       delete "records/:feature", to: "records#destroy"
 
+      namespace :admin do
+        get "overview", to: "overview#show"
+        resources :users, only: %i[index show destroy] do
+          member do
+            post :suspend
+            post :reactivate
+            patch :role, action: :update_role
+          end
+        end
+        get "user_operation_logs", to: "user_operation_logs#index"
+        get "access_counts", to: "access_counts#index"
+      end
+
       # Assets
       resources :assets, only: %i[index create update destroy]
       resources :asset_snapshots, only: %i[index create update destroy] do

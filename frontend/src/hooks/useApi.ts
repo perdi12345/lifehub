@@ -18,6 +18,12 @@ import type {
   UserResponse,
   DashboardData,
   DirectUploadSession,
+  AdminAccessCounts,
+  AdminOverview,
+  AdminUser,
+  AdminUserPage,
+  UserOperationLogPage,
+  UserRole,
 } from "@/types";
 
 function invalidateDashboardQuery(qc: ReturnType<typeof useQueryClient>) {
@@ -256,5 +262,86 @@ export function useResetRecords() {
         invalidateDashboardQuery(qc);
       }
     },
+  });
+}
+
+// ─── Admin ─────────────────────────────────────────────────────
+export function useAdminOverview() {
+  return useQuery<AdminOverview>({
+    queryKey: ["admin", "overview"],
+    queryFn: () => api.get("/admin/overview").then((response) => response.data),
+  });
+}
+
+export function useAdminUsers(query: string, page: number) {
+  return useQuery<AdminUserPage>({
+    queryKey: ["admin", "users", query, page],
+    queryFn: () =>
+      api.get("/admin/users", { params: { q: query, page } }).then((response) => response.data),
+  });
+}
+
+export function useAdminUser(id: number) {
+  return useQuery<AdminUser>({
+    queryKey: ["admin", "users", id],
+    queryFn: () => api.get(`/admin/users/${id}`).then((response) => response.data),
+    enabled: Number.isInteger(id) && id > 0,
+  });
+}
+
+function invalidateAdminData(qc: ReturnType<typeof useQueryClient>) {
+  qc.invalidateQueries({ queryKey: ["admin", "overview"] });
+  qc.invalidateQueries({ queryKey: ["admin", "users"] });
+  qc.invalidateQueries({ queryKey: ["admin", "user_operation_logs"] });
+}
+
+export function useAdminSuspendUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      api.post<MessageResponse & { data: AdminUser }>(`/admin/users/${id}/suspend`).then((r) => r.data),
+    onSuccess: () => invalidateAdminData(qc),
+  });
+}
+
+export function useAdminReactivateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) =>
+      api.post<MessageResponse & { data: AdminUser }>(`/admin/users/${id}/reactivate`).then((r) => r.data),
+    onSuccess: () => invalidateAdminData(qc),
+  });
+}
+
+export function useAdminUpdateUserRole() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, role }: { id: number; role: UserRole }) =>
+      api.patch<MessageResponse & { data: AdminUser }>(`/admin/users/${id}/role`, { user: { role } }).then((r) => r.data),
+    onSuccess: () => invalidateAdminData(qc),
+  });
+}
+
+export function useAdminDeleteUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => api.delete<MessageResponse>(`/admin/users/${id}`).then((r) => r.data),
+    onSuccess: () => invalidateAdminData(qc),
+  });
+}
+
+export function useAdminUserOperationLogs(page: number) {
+  return useQuery<UserOperationLogPage>({
+    queryKey: ["admin", "user_operation_logs", page],
+    queryFn: () =>
+      api.get("/admin/user_operation_logs", { params: { page } }).then((response) => response.data),
+  });
+}
+
+export function useAdminAccessCounts(days = 30) {
+  return useQuery<AdminAccessCounts>({
+    queryKey: ["admin", "access_counts", days],
+    queryFn: () =>
+      api.get("/admin/access_counts", { params: { days } }).then((response) => response.data),
   });
 }

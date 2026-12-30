@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import * as cdk from "aws-cdk-lib";
+import * as acm from "aws-cdk-lib/aws-certificatemanager";
 import * as cloudfront from "aws-cdk-lib/aws-cloudfront";
 import * as origins from "aws-cdk-lib/aws-cloudfront-origins";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -12,6 +13,8 @@ interface EdgeStackProps extends cdk.StackProps {
   apiEndpoint: string;
   originSecret: string;
   useCloudFrontFreePlan: boolean;
+  customDomainName?: string;
+  certificateArn?: string;
 }
 
 export class EdgeStack extends cdk.Stack {
@@ -177,6 +180,12 @@ export class EdgeStack extends cdk.Stack {
     this.distribution = new cloudfront.Distribution(this, "Distribution", {
       comment: "LifeHub static frontend and Rails API",
       defaultRootObject: "index.html",
+      ...(props.customDomainName && props.certificateArn
+        ? {
+            domainNames: [props.customDomainName],
+            certificate: acm.Certificate.fromCertificateArn(this, "ViewerCertificate", props.certificateArn),
+          }
+        : {}),
       ...(webAcl ? { webAclId: webAcl.attrArn } : {}),
       defaultBehavior: {
         origin: origins.S3BucketOrigin.withOriginAccessControl(frontendBucket),

@@ -32,9 +32,10 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const [restoreError, setRestoreError] = useState<string | null>(null);
   const [restoreAttempt, setRestoreAttempt] = useState(0);
   const isRestoringUser = hasHydrated && Boolean(token) && status === "checking" && !user;
+  const isRefreshingUserRole = hasHydrated && Boolean(token) && status === "authenticated" && Boolean(user) && !user?.role;
   const isValidatingPublicSession =
     hasHydrated && Boolean(token) && status === "authenticated" && isPublicAuthPage;
-  const isCheckingSession = isRestoringUser || isValidatingPublicSession;
+  const isCheckingSession = isRestoringUser || isRefreshingUserRole || isValidatingPublicSession;
 
   useEffect(() => {
     if (!hasHydrated) {
@@ -50,6 +51,48 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     }
 
     if (status === "authenticated") {
+      if (!isPublicAuthPage) {
+        if (user?.role) {
+          return;
+        }
+
+        let cancelled = false;
+        setRestoreError(null);
+
+        const refreshStoredUser = async () => {
+          try {
+            const response = await api.get<User>("/me", { skipAuthRedirect: true });
+            if (cancelled) return;
+
+            const currentAuth = useAuthStore.getState();
+            if (currentAuth.token === token && currentAuth.status === "authenticated") {
+              setCurrentUser(response.data);
+            }
+          } catch (error) {
+            if (cancelled) return;
+
+            const currentAuth = useAuthStore.getState();
+            if (currentAuth.token !== token || currentAuth.status !== "authenticated") return;
+
+            if (axios.isAxiosError(error) && ![401, 403].includes(error.response?.status ?? 0)) {
+              setRestoreError(
+                getApiErrorMessage(error, "ユーザー情報を確認できませんでした。接続を確認して再試行してください.")
+              );
+              return;
+            }
+
+            clearSession();
+            router.replace(buildLoginRedirectPath(pathname, search ? `?${search}` : ""));
+          }
+        };
+
+        void refreshStoredUser();
+
+        return () => {
+          cancelled = true;
+        };
+      }
+
       if (!isPublicAuthPage) {
         return;
       }
