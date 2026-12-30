@@ -2,7 +2,7 @@ require "rails_helper"
 require "stringio"
 
 RSpec.describe "Api::V1::Admin", type: :request do
-  let!(:super_admin) { create(:user, email: "admin@lifehubs.com") }
+  let!(:super_admin) { create(:user, email: "admin@lifehubs.jp") }
   let!(:admin) { create(:user, role: "admin") }
   let!(:member) { create(:user, name: "一般利用者", email: "member@example.com") }
 

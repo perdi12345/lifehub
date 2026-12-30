@@ -29,13 +29,22 @@ RSpec.describe "Api::V1::Auth", type: :request do
     end
 
     it "assigns super admin to the fixed email during public registration" do
-      params[:user][:email] = "ADMIN@LifeHubs.com"
+      params[:user][:email] = "ADMIN@LifeHubs.jp"
 
       post "/api/v1/auth", params: params.to_json, headers: json_headers
 
       expect(response).to have_http_status(:created)
-      expect(User.find_by!(email: "admin@lifehubs.com").role).to eq("super_admin")
+      expect(User.find_by!(email: "admin@lifehubs.jp").role).to eq("super_admin")
       expect(JSON.parse(response.body).dig("data", "role")).to eq("super_admin")
+    end
+
+    it "does not assign super admin to the previous fixed email" do
+      params[:user][:email] = "admin@lifehubs.com"
+
+      post "/api/v1/auth", params: params.to_json, headers: json_headers
+
+      expect(response).to have_http_status(:created)
+      expect(User.find_by!(email: "admin@lifehubs.com").role).to eq("member")
     end
   end
 

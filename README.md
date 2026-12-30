@@ -79,7 +79,7 @@ npm run dev
 
 AWS productionはAsia Pacific (Sydney) (`ap-southeast-2`) にデプロイ済みです。構成はCloudFront + private S3 static site、API Gateway HTTP API + Rails Lambda、private Aurora PostgreSQL Serverless v2、DynamoDBのDB利用枠です。新account planの単一home Region内で運用し、CloudFront WAF/flat-rate planは使いません。詳細は[設計書](docs/architecture/aws-cost-controlled-serverless.md)を参照してください。
 
-Auroraが停止している間にAPIへ接続すると、再開まで初回応答が遅れることがあります。APIの応答待ちが4.5秒を超えると、フロントエンドにデータベース接続中の案内を表示し、接続までの目安を10秒からカウントダウンします。0秒になった後も接続処理中の案内とスピナーを表示し、API応答が返ると表示を閉じます。このカウントダウンは待ち時間の目安で、実際の接続時間を保証するものではありません。最後のDB接続から1時間後にAuroraが自動停止します。DBへの接続が1時間以内に再び発生すると停止タイマーが延長されます。
+Auroraが停止している間にAPIへ接続すると、再開まで初回応答が遅れることがあります。APIの応答待ちが4.5秒を超えると、フロントエンドにデータベース接続中の案内を表示し、接続までの目安を10秒からカウントダウンします。0秒になった後も接続処理中の案内とスピナーを表示し、API応答が返ると表示を閉じます。このカウントダウンは待ち時間の目安で、実際の接続時間を保証するものではありません。最後のDB接続から3時間後にAuroraが自動停止します。DBへの接続が3時間以内に再び発生すると停止タイマーが延長されます。
 
 ### AWSアカウントの月額上限を先に確認
 
@@ -87,7 +87,7 @@ AWS SettingsにSpend limitを設定できるアカウントでは、LifeHub専�
 
 ### 初回deploy
 
-必要なもの: Docker、Node.js 22以降、AWS CLI v2、AWS credentials。標準の`auto` modeはFree Tier APIでAWS新account planを検知し、`LIFEHUB_AWS_REGION`に指定したhome Regionだけを使います。従来型accountでは`LIFEHUB_AWS_MODE=advanced`を選ぶと東京 (`ap-northeast-1`) とCloudFront用の米国東部 (`us-east-1`) を使います。deploy scriptの事前確認には`freetier:GetAccountPlanState`、`cloudformation:ListStacks`、`sts:GetCallerIdentity`、`rds:DescribeDBClusters`、`dynamodb:DescribeTable`、`secretsmanager:DescribeSecret`、`logs:DescribeLogGroups`、対象S3 bucketへの`s3:ListBucket`が必要です。Aurora ExpressをVPC内に作る権限としてAWS公式資料にある`rds:CreateDBCluster`、`rds:CreateDBInstance`、`rds:EnableVpcNetworking`、`rds:EnableInternetAccessGateway`、`ec2:DescribeAvailabilityZones`、`iam:CreateServiceLinkedRole`も必要です。CDK resource作成に必要な他の権限も付与してください。advanced modeでCloudFront flat-rate/WAFを有効にする場合は、追加で`pricingplanmanager:ListSubscriptions`が必要です。AuroraやSecrets Manager等の有料resourceが作成されるため、AWSアカウント側のSpend limit/Budgetを確認した後に実行してください。
+必要なもの: Docker、Node.js 22以降、AWS CLI v2、AWS credentials。標準の`auto` modeはFree Tier APIでAWS新account planを検知し、`LIFEHUB_AWS_REGION`に指定したhome Regionだけを使います。従来型accountでは`LIFEHUB_AWS_MODE=advanced`を選ぶと東京 (`ap-northeast-1`) とCloudFront用の米国東部 (`us-east-1`) を使います。deploy scriptの事前確認には`freetier:GetAccountPlanState`、`cloudformation:ListStacks`、`sts:GetCallerIdentity`、`rds:DescribeDBClusters`、`dynamodb:DescribeTable`、`secretsmanager:DescribeSecret`、`logs:DescribeLogGroups`、対象S3 bucketへの`s3:ListBucket`が必要です。独自ドメインを設定する場合は追加で `us-east-1` の `acm:DescribeCertificate` が必要です。Aurora ExpressをVPC内に作る権限としてAWS公式資料にある`rds:CreateDBCluster`、`rds:CreateDBInstance`、`rds:EnableVpcNetworking`、`rds:EnableInternetAccessGateway`、`ec2:DescribeAvailabilityZones`、`iam:CreateServiceLinkedRole`も必要です。CDK resource作成に必要な他の権限も付与してください。advanced modeでCloudFront flat-rate/WAFを有効にする場合は、追加で`pricingplanmanager:ListSubscriptions`が必要です。AuroraやSecrets Manager等の有料resourceが作成されるため、AWSアカウント側のSpend limit/Budgetを確認した後に実行してください。
 
 Rails/JWT secretsは一度生成して安全な場所に保管し、再deploy時にも同じ値を使います。値をGitへcommitしないでください。次の環境変数設定はBashで実行してください（zshの場合は先に`bash`を起動）。
 
@@ -112,6 +112,20 @@ export LIFEHUB_DB_WINDOW_LIMIT=1800
 # export LIFEHUB_ALLOW_DB_WINDOW_LIMIT_ABOVE_DEFAULT=true
 bash infra/bin/deploy.sh
 ```
+
+### お名前.comのサブドメインをCloudFrontへ接続
+
+既存のDNSを維持したまま `lifehub.jongin.blog` のようなサブドメインを使えます。Route 53へのDNS移管は不要です。CloudFront用のACM公開証明書を `us-east-1` でリクエストし、ACMが表示するDNS検証用CNAMEを現在のDNS管理画面（お名前.comなど）へ追加してください。証明書が `ISSUED` になった後、次の環境変数を設定して通常のdeployを実行します。
+
+```bash
+export LIFEHUB_CUSTOM_DOMAIN_NAME=lifehub.jongin.blog
+export LIFEHUB_CLOUDFRONT_CERTIFICATE_ARN="arn:aws:acm:us-east-1:<AWS account ID>:certificate/<certificate ID>"
+bash infra/bin/deploy.sh
+```
+
+deploy後は `LifeHubEdge` stackの `DistributionDomain` 出力を、お名前.com側DNSの `lifehub` CNAMEの接続先に設定します。アプリとAPIは同じCloudFrontドメインの下で動くため、API用の別ドメインは不要です。ルートドメイン（例: `jongin.blog`）も使う場合はRoute 53のAlias A/AAAAレコードが便利ですが、既存DNSを切り替える前にメール用MX/TXTレコードを移行してください。
+
+CloudFront用証明書は `us-east-1` に必要です。AWSアカウントのリージョン制限でこの証明書を参照できない場合、deploy scriptはCloudFormation変更前に停止します。
 
 deploy scriptはCore/Edge両stackの失敗状態をbuild前に検出し、stackがない場合は過去の失敗deployで残った名前付きbucket/table/secret/log group/Aurora clusterもAWS作成前に確認します。Core deploy後にはAuroraがprivate VPC内でavailableになったことを確認してからDB migration Lambdaを実行し、最後にCloudFront/Edge stackをdeployします。AWS Free planはcreditsを使い切るか6か月が経過すると閉鎖されます。月$30を強く制御したい場合はPaid account planのLifeHub projectでSpend limitを設定します。Spend limitは税抜きでcreditsを計算に含めず、最小値は$20またはAWSの保守的な見積もりの大きい方のため、$30が設定できるかAWS Settingsで確認してください。CDKのS3 bucket、Aurora、Secrets Managerはdata safetyのためretain設定です。CDK stackをdestroyしてもこれらが残って課金される場合があるため、停止時にはRDS/S3/SecretをAWS Consoleで確認して個別に削除する必要があります。
 
@@ -166,7 +180,7 @@ API のベースパスは `/api/v1` です。
 ログイン時の JWT は `Authorization: Bearer <token>` 形式で扱います。トークンの保持期間や保存方法は認証設定・クライアント実装に依存します。
 AWS productionでも新規登録できます。登録APIはAPI Gatewayのレート制限と月間DB利用枠の対象です。DB利用枠に達した場合は、翌月の枠更新まで登録を含むDB利用APIが利用できなくなります。
 
-`admin@lifehubs.com` で通常のユーザー登録を完了すると、そのアカウントには `super_admin` 権限が自動付与されます。パスワードは登録フォームで設定します。現在の登録フローにはメール所有確認がないため、このメールアドレスを先に登録した人がスーパー管理者になる可能性があります。公開登録を使う前にメール所有確認の追加を検討してください。
+`admin@lifehubs.jp` で通常のユーザー登録を完了すると、そのアカウントには `super_admin` 権限が自動付与されます。パスワードは登録フォームで設定します。現在の登録フローにはメール所有確認がないため、このメールアドレスを先に登録した人がスーパー管理者になる可能性があります。公開登録を使う前にメール所有確認の追加を検討してください。
 
 ### 資産管理
 

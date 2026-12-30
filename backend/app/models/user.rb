@@ -1,6 +1,6 @@
 class User < ApplicationRecord
   ROLES = %w[member admin super_admin].freeze
-  SUPER_ADMIN_EMAIL = "admin@lifehubs.com".freeze
+  SUPER_ADMIN_EMAIL = "admin@lifehubs.jp".freeze
 
   include Devise::JWT::RevocationStrategies::JTIMatcher
 

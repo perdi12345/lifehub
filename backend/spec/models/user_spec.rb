@@ -9,10 +9,17 @@ RSpec.describe User, type: :model do
   it { should have_many(:user_files).dependent(:destroy) }
 
   it "assigns the fixed admin email the super admin role" do
-    user = build(:user, email: " ADMIN@LifeHubs.com ")
+    user = build(:user, email: " ADMIN@LifeHubs.jp ")
 
     expect(user).to be_valid
     expect(user.role).to eq("super_admin")
+  end
+
+  it "does not assign super admin to the previous fixed email" do
+    user = build(:user, email: "admin@lifehubs.com")
+
+    expect(user).to be_valid
+    expect(user.role).to eq("member")
   end
 
   it "rejects authentication for a suspended account" do
