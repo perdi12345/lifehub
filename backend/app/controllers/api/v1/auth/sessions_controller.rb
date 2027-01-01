@@ -14,6 +14,7 @@ module Api
         private
 
         def respond_with(resource, _opts = {})
+          resource.record_activity!
           render json: {
             message: "ログインしました",
             data: {

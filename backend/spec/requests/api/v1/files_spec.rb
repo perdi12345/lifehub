@@ -105,7 +105,7 @@ RSpec.describe "Api::V1::Files", type: :request do
       user_file = user.user_files.build
       user_file.file.attach(io: StringIO.new("existing file"), filename: "existing.txt", content_type: "text/plain")
       user_file.save!
-      user_file.file.blob.update_column(:byte_size, 99.megabytes)
+      user_file.file.blob.update_column(:byte_size, 1.gigabyte - 1.megabyte)
 
       post "/api/v1/files/direct_upload",
         params: { filename: "new.pdf", byte_size: 2.megabytes }.to_json,

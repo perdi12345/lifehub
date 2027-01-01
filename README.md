@@ -229,7 +229,7 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 | Method | Path | 内容 |
 | --- | --- | --- |
 | GET | `/admin/overview` | 全体のユーザー・資産・取引・メモ・ファイル件数と保存容量 |
-| GET | `/admin/users` | ユーザー一覧、名前・メール検索、ページング |
+| GET | `/admin/users` | ユーザー一覧、名前・メール検索、ページング、オンライン状態・最終接続時刻 |
 | GET | `/admin/users/:id` | ユーザー詳細とデータ件数・保存容量 |
 | POST | `/admin/users/:id/suspend` | ユーザー停止と JWT 失効 |
 | POST | `/admin/users/:id/reactivate` | ユーザー再開 |
@@ -237,8 +237,11 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 | DELETE | `/admin/users/:id` | ユーザーと関連データ・保存ファイルの削除 |
 | GET | `/admin/user_operation_logs` | 登録や変更などのユーザー操作ログ |
 | GET | `/admin/access_counts` | GET を含む API アクセス数の日別・endpoint 別集計 |
+| GET | `/admin/visitors` | 過去3年間の日別訪問者数と、選択日のアカウント別API request集計 |
 
-ユーザー操作ログにはリクエスト本文を保存せず、管理 API の操作も含みません。アクセスログは日付・HTTP メソッド・endpoint ごとに集計し、管理 API を含みますが OPTIONS preflight は含みません。管理ページは `/admin`、ログページは `/admin/logs` です。
+ユーザー操作ログにはリクエスト本文を保存せず、管理 API の操作も含みません。アクセスログは日付・HTTP メソッド・endpoint ごとに集計し、管理 API を含みますが OPTIONS preflight は含みません。認証済みアカウントから同じ日に1件以上のAPI requestがあれば、request数にかかわらず訪問者1人として数えます。訪問者ページでは選択日のアカウント名・メールアドレスごとにHTTPメソッド・endpoint・status・件数をまとめます。このアカウント別集計は公開後に記録を開始するため、それ以前の訪問者数は復元できません。管理ページは `/admin`、ログページは `/admin/logs`、訪問者ページは `/admin/visitors` です。
+
+ユーザー一覧のオンライン状態は、直近5分以内にAPI通信があったアカウントをオンラインとして表示します。ログイン中の画面は表示中に60秒ごとに接続を更新し、一覧は30秒ごとに再取得します。オフラインの場合は最終接続時刻を表示します。既存アカウントの過去の最終接続時刻は復元できないため、初回アクセス後に記録されます。
 
 > 表中の各パスには `/api/v1` を付けてアクセスしてください。初期化 API はデータを削除するため、実行時には注意してください。
 

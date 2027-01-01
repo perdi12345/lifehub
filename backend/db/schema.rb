@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.2].define(version: 2026_12_26_000001) do
+ActiveRecord::Schema[7.2].define(version: 2026_12_31_000000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
 
@@ -108,6 +108,22 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_26_000001) do
     t.index ["user_id"], name: "index_transactions_on_user_id"
   end
 
+  create_table "user_access_count_logs", force: :cascade do |t|
+    t.bigint "user_id"
+    t.string "user_email", null: false
+    t.string "user_name", null: false
+    t.date "access_date", null: false
+    t.string "http_method", null: false
+    t.string "endpoint", null: false
+    t.integer "status", null: false
+    t.bigint "request_count", default: 0, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["access_date", "user_id", "http_method", "endpoint", "status"], name: "index_user_access_count_logs_on_daily_request", unique: true
+    t.index ["access_date"], name: "index_user_access_count_logs_on_access_date"
+    t.index ["user_id"], name: "index_user_access_count_logs_on_user_id"
+  end
+
   create_table "user_files", force: :cascade do |t|
     t.bigint "user_id", null: false
     t.string "folder", default: "/"
@@ -149,6 +165,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_26_000001) do
     t.datetime "updated_at", null: false
     t.string "role", default: "member", null: false
     t.datetime "suspended_at"
+    t.datetime "last_seen_at"
     t.index ["email"], name: "index_users_on_email", unique: true
     t.index ["jti"], name: "index_users_on_jti", unique: true
     t.index ["reset_password_token"], name: "index_users_on_reset_password_token", unique: true
@@ -170,6 +187,7 @@ ActiveRecord::Schema[7.2].define(version: 2026_12_26_000001) do
   add_foreign_key "asset_snapshots", "asset_items"
   add_foreign_key "memos", "users"
   add_foreign_key "transactions", "users"
+  add_foreign_key "user_access_count_logs", "users", on_delete: :nullify
   add_foreign_key "user_files", "users"
   add_foreign_key "user_operation_logs", "users", on_delete: :nullify
 end

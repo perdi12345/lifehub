@@ -1,6 +1,7 @@
 class ApplicationController < ActionController::API
   before_action :authenticate_user!
   before_action :reject_suspended_user!
+  before_action :record_current_user_activity!
 
   include Rails.application.routes.url_helpers
 
@@ -34,5 +35,9 @@ class ApplicationController < ActionController::API
     return unless current_user&.suspended?
 
     render_error("このアカウントは停止中です", status: :forbidden)
+  end
+
+  def record_current_user_activity!
+    current_user&.record_activity!
   end
 end
