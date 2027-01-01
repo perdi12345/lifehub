@@ -30,7 +30,7 @@ export default function AppShell({ children, mainClassName = "" }: Props) {
   }, [sidebarOpen]);
 
   return (
-    <div className="app-shell flex min-h-screen bg-surface-muted dark:bg-slate-950">
+    <div className="app-shell block min-h-screen bg-surface-muted dark:bg-slate-950 lg:flex">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenuClick={() => setSidebarOpen(true)} menuOpen={sidebarOpen} />

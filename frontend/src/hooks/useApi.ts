@@ -279,6 +279,7 @@ export function useAdminUsers(query: string, page: number) {
     queryKey: ["admin", "users", query, page],
     queryFn: () =>
       api.get("/admin/users", { params: { q: query, page } }).then((response) => response.data),
+    refetchInterval: 30_000,
   });
 }
 

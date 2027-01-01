@@ -21,6 +21,8 @@ export interface AdminOverview {
 }
 
 export interface AdminUser extends User {
+  last_seen_at: string | null;
+  online: boolean;
   asset_item_count?: number;
   asset_snapshot_count?: number;
   transaction_count?: number;

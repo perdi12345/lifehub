@@ -33,6 +33,8 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
   const isRefreshingUserRole =
     !isPublicAuthPage && hasHydrated && Boolean(token) && status === "authenticated" && Boolean(user) && !user?.role;
   const isCheckingSession = isRestoringUser || isRefreshingUserRole;
+  const isActiveSession =
+    !isPublicAuthPage && hasHydrated && status === "authenticated" && Boolean(token && user);
 
   useEffect(() => {
     if (!hasHydrated) {
@@ -157,6 +159,40 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     user,
     restoreAttempt,
   ]);
+
+  useEffect(() => {
+    if (!isActiveSession) return;
+
+    let requestPending = false;
+    const sendHeartbeat = () => {
+      if (document.visibilityState !== "visible" || requestPending) return;
+
+      requestPending = true;
+      void api
+        .get<User>("/me", { skipAuthRedirect: true })
+        .catch((error) => {
+          if (!axios.isAxiosError(error) || ![401, 403].includes(error.response?.status ?? 0)) return;
+
+          clearSession();
+          router.replace(buildLoginRedirectPath(pathname, search ? `?${search}` : ""));
+        })
+        .finally(() => {
+          requestPending = false;
+        });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible") sendHeartbeat();
+    };
+
+    sendHeartbeat();
+    const interval = window.setInterval(sendHeartbeat, 60_000);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [clearSession, isActiveSession, pathname, router, search]);
 
   if (isCheckingSession && restoreError) {
     return (

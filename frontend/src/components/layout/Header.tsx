@@ -129,7 +129,7 @@ export default function Header({ onMenuClick, menuOpen }: Props) {
             )}
           </button>
           {activityOpen && (
-            <div className="absolute right-0 top-[calc(100%+0.75rem)] z-40 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="fixed right-4 top-[4.75rem] z-40 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-800 dark:bg-slate-900 sm:absolute sm:right-0 sm:top-[calc(100%+0.75rem)]">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -151,7 +151,7 @@ export default function Header({ onMenuClick, menuOpen }: Props) {
                       key={item.id}
                       className="rounded-xl border border-slate-200 px-3 py-3 dark:border-slate-800"
                     >
-                      <p className="text-sm text-slate-700 dark:text-slate-200">
+                      <p className="break-words text-sm text-slate-700 dark:text-slate-200">
                         {item.message}
                       </p>
                       <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
