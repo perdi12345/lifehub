@@ -21,6 +21,8 @@ export interface AdminOverview {
 }
 
 export interface AdminUser extends User {
+  last_seen_at: string | null;
+  online: boolean;
   asset_item_count?: number;
   asset_snapshot_count?: number;
   transaction_count?: number;
@@ -75,6 +77,34 @@ export interface AdminAccessCounts {
   total_count: number;
   by_day: AccessCountRow[];
   by_endpoint: AccessEndpointCount[];
+}
+
+export interface AdminVisitorRequest {
+  http_method: string;
+  endpoint: string;
+  status: number;
+  count: number;
+}
+
+export interface AdminVisitorAccount {
+  user_id: number | null;
+  user_email: string;
+  user_name: string;
+  request_count: number;
+  requests: AdminVisitorRequest[];
+}
+
+export interface AdminVisitors {
+  start_date: string;
+  end_date: string;
+  selected_date: string;
+  today_visitor_count: number;
+  total_visitor_days: number;
+  by_day: AccessCountRow[];
+  selected_day: {
+    visitor_count: number;
+    accounts: AdminVisitorAccount[];
+  };
 }
 
 export interface AuthResponse {

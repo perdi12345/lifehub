@@ -98,6 +98,16 @@ RSpec.describe "Api::V1::Auth", type: :request do
       expect(body["created_at"]).to be_present
       expect(body["role"]).to eq("member")
     end
+
+    it "updates the last connection time for authenticated API activity" do
+      headers = sign_in_headers(user)
+      user.update_column(:last_seen_at, 10.minutes.ago)
+
+      get "/api/v1/me", headers: headers
+
+      expect(response).to have_http_status(:ok)
+      expect(user.reload.last_seen_at).to be_within(5.seconds).of(Time.current)
+    end
   end
 
   describe "PATCH /api/v1/me" do

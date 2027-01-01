@@ -79,7 +79,7 @@ npm run dev
 
 AWS productionはAsia Pacific (Sydney) (`ap-southeast-2`) にデプロイ済みです。構成はCloudFront + private S3 static site、API Gateway HTTP API + Rails Lambda、private Aurora PostgreSQL Serverless v2、DynamoDBのDB利用枠です。新account planの単一home Region内で運用し、CloudFront WAF/flat-rate planは使いません。詳細は[設計書](docs/architecture/aws-cost-controlled-serverless.md)を参照してください。
 
-Auroraが停止している間にAPIへ接続すると、再開まで初回応答が遅れることがあります。APIの応答待ちが4.5秒を超えると、フロントエンドにデータベース接続中の案内を表示し、接続までの目安を10秒からカウントダウンします。0秒になった後も接続処理中の案内とスピナーを表示し、API応答が返ると表示を閉じます。このカウントダウンは待ち時間の目安で、実際の接続時間を保証するものではありません。最後のDB接続から3時間後にAuroraが自動停止します。DBへの接続が3時間以内に再び発生すると停止タイマーが延長されます。
+Auroraが停止している間にAPIへ接続すると、再開まで初回応答が遅れることがあります。APIの応答待ちが5秒に達すると、フロントエンドにデータベース接続中の案内を表示し、接続までの目安を10秒からカウントダウンします。0秒になった後も接続処理中の案内とスピナーを表示し、API応答が返ると表示を閉じます。このカウントダウンは待ち時間の目安で、実際の接続時間を保証するものではありません。最後のDB接続から3時間後にAuroraが自動停止します。DBへの接続が3時間以内に再び発生すると停止タイマーが延長されます。
 
 ### AWSアカウントの月額上限を先に確認
 
@@ -113,19 +113,23 @@ export LIFEHUB_DB_WINDOW_LIMIT=1800
 bash infra/bin/deploy.sh
 ```
 
-### お名前.comのサブドメインをCloudFrontへ接続
+### `lifehubs.jp` をCloudFrontへ接続
 
-既存のDNSを維持したまま `lifehub.jongin.blog` のようなサブドメインを使えます。Route 53へのDNS移管は不要です。CloudFront用のACM公開証明書を `us-east-1` でリクエストし、ACMが表示するDNS検証用CNAMEを現在のDNS管理画面（お名前.comなど）へ追加してください。証明書が `ISSUED` になった後、次の環境変数を設定して通常のdeployを実行します。
+ルートドメイン (`lifehubs.jp`) は通常のCNAMEにできないため、Route 53のAlias A/AAAAレコードを使います。ドメイン登録と更新はお名前.comに残し、DNSだけRoute 53へ切り替えます。
+
+1. ACM公開証明書を `us-east-1` でリクエストし、ACMが表示するDNS検証用CNAMEを現在のDNS管理画面へ追加します。証明書が `ISSUED` になるまで待ちます。
+2. 証明書が発行されたら、次を設定して通常のdeployを実行します。
 
 ```bash
-export LIFEHUB_CUSTOM_DOMAIN_NAME=lifehub.jongin.blog
+export LIFEHUB_CUSTOM_DOMAIN_NAME=lifehubs.jp
 export LIFEHUB_CLOUDFRONT_CERTIFICATE_ARN="arn:aws:acm:us-east-1:<AWS account ID>:certificate/<certificate ID>"
 bash infra/bin/deploy.sh
 ```
 
-deploy後は `LifeHubEdge` stackの `DistributionDomain` 出力を、お名前.com側DNSの `lifehub` CNAMEの接続先に設定します。アプリとAPIは同じCloudFrontドメインの下で動くため、API用の別ドメインは不要です。ルートドメイン（例: `jongin.blog`）も使う場合はRoute 53のAlias A/AAAAレコードが便利ですが、既存DNSを切り替える前にメール用MX/TXTレコードを移行してください。
+3. `LifeHubEdge` stackが出力する `CustomDomainNameServers` に記載された4つのネームサーバーを、お名前.comのネームサーバー設定へ登録します。切り替え前に、今のDNSレコード（特にメールのMX/TXT）とACM検証用CNAMEをRoute 53の新しいホストゾーンへコピーしてください。
+4. DNS反映後、`https://lifehubs.jp` を確認します。画面とAPIは同じドメインの下で動くため、API用の別ドメインは不要です。
 
-CloudFront用証明書は `us-east-1` に必要です。AWSアカウントのリージョン制限でこの証明書を参照できない場合、deploy scriptはCloudFormation変更前に停止します。
+Route 53の公開ホストゾーンは月額料金がかかります。CloudFront用証明書は `us-east-1` に必要です。AWSアカウントのリージョン制限で証明書を参照できない場合、deploy scriptはCloudFormation変更前に停止します。
 
 deploy scriptはCore/Edge両stackの失敗状態をbuild前に検出し、stackがない場合は過去の失敗deployで残った名前付きbucket/table/secret/log group/Aurora clusterもAWS作成前に確認します。Core deploy後にはAuroraがprivate VPC内でavailableになったことを確認してからDB migration Lambdaを実行し、最後にCloudFront/Edge stackをdeployします。AWS Free planはcreditsを使い切るか6か月が経過すると閉鎖されます。月$30を強く制御したい場合はPaid account planのLifeHub projectでSpend limitを設定します。Spend limitは税抜きでcreditsを計算に含めず、最小値は$20またはAWSの保守的な見積もりの大きい方のため、$30が設定できるかAWS Settingsで確認してください。CDKのS3 bucket、Aurora、Secrets Managerはdata safetyのためretain設定です。CDK stackをdestroyしてもこれらが残って課金される場合があるため、停止時にはRDS/S3/SecretをAWS Consoleで確認して個別に削除する必要があります。
 
@@ -178,6 +182,7 @@ API のベースパスは `/api/v1` です。
 | PATCH | `/me/password` | パスワード変更 |
 
 ログイン時の JWT は `Authorization: Bearer <token>` 形式で扱います。トークンの保持期間や保存方法は認証設定・クライアント実装に依存します。
+ログイン画面を開いた場合は、保存済みJWTの検証結果による自動ログインを行いません。ログイン後はヘッダーのユーザーアイコンから、現在のアカウント名・メールアドレス・権限を確認できます。
 AWS productionでも新規登録できます。登録APIはAPI Gatewayのレート制限と月間DB利用枠の対象です。DB利用枠に達した場合は、翌月の枠更新まで登録を含むDB利用APIが利用できなくなります。
 
 `admin@lifehubs.jp` で通常のユーザー登録を完了すると、そのアカウントには `super_admin` 権限が自動付与されます。パスワードは登録フォームで設定します。現在の登録フローにはメール所有確認がないため、このメールアドレスを先に登録した人がスーパー管理者になる可能性があります。公開登録を使う前にメール所有確認の追加を検討してください。
@@ -209,7 +214,7 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 | Method | Path | 内容 |
 | --- | --- | --- |
 | GET / POST | `/files` | ファイル一覧・アップロード（`multipart/form-data`） |
-| POST | `/files/direct_upload` | AWS: 署名付きS3 uploadを開始（1ファイル・アカウント合計ともに100MB以下） |
+| POST | `/files/direct_upload` | AWS: 署名付きS3 uploadを開始（1ファイル・アカウント合計ともに1GB以下） |
 | POST | `/files/complete` | AWS: S3 uploadを確認してmetadataを保存 |
 | GET | `/files/:id/download` | 署名付きdownload URLを取得 |
 | DELETE | `/files/:id` | ファイル削除 |
@@ -224,7 +229,7 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 | Method | Path | 内容 |
 | --- | --- | --- |
 | GET | `/admin/overview` | 全体のユーザー・資産・取引・メモ・ファイル件数と保存容量 |
-| GET | `/admin/users` | ユーザー一覧、名前・メール検索、ページング |
+| GET | `/admin/users` | ユーザー一覧、名前・メール検索、ページング、オンライン状態・最終接続時刻 |
 | GET | `/admin/users/:id` | ユーザー詳細とデータ件数・保存容量 |
 | POST | `/admin/users/:id/suspend` | ユーザー停止と JWT 失効 |
 | POST | `/admin/users/:id/reactivate` | ユーザー再開 |
@@ -232,12 +237,15 @@ AWS productionでも新規登録できます。登録APIはAPI Gatewayのレー�
 | DELETE | `/admin/users/:id` | ユーザーと関連データ・保存ファイルの削除 |
 | GET | `/admin/user_operation_logs` | 登録や変更などのユーザー操作ログ |
 | GET | `/admin/access_counts` | GET を含む API アクセス数の日別・endpoint 別集計 |
+| GET | `/admin/visitors` | 過去3年間の日別訪問者数と、選択日のアカウント別API request集計 |
 
-ユーザー操作ログにはリクエスト本文を保存せず、管理 API の操作も含みません。アクセスログは日付・HTTP メソッド・endpoint ごとに集計し、管理 API を含みますが OPTIONS preflight は含みません。管理ページは `/admin`、ログページは `/admin/logs` です。
+ユーザー操作ログにはリクエスト本文を保存せず、管理 API の操作も含みません。アクセスログは日付・HTTP メソッド・endpoint ごとに集計し、管理 API を含みますが OPTIONS preflight は含みません。認証済みアカウントから同じ日に1件以上のAPI requestがあれば、request数にかかわらず訪問者1人として数えます。訪問者ページでは選択日のアカウント名・メールアドレスごとにHTTPメソッド・endpoint・status・件数をまとめます。このアカウント別集計は公開後に記録を開始するため、それ以前の訪問者数は復元できません。管理ページは `/admin`、ログページは `/admin/logs`、訪問者ページは `/admin/visitors` です。
+
+ユーザー一覧のオンライン状態は、直近5分以内にAPI通信があったアカウントをオンラインとして表示します。ログイン中の画面は表示中に60秒ごとに接続を更新し、一覧は30秒ごとに再取得します。オフラインの場合は最終接続時刻を表示します。既存アカウントの過去の最終接続時刻は復元できないため、初回アクセス後に記録されます。
 
 > 表中の各パスには `/api/v1` を付けてアクセスしてください。初期化 API はデータを削除するため、実行時には注意してください。
 
-AWSの署名upload URLは5分、download URLは15分で期限切れになります。基本ユーザーは全員、PDF、画像（SVGを含む）、CSV、テキスト、Office文書を1ファイル100MB以下・合計100MB・最大50ファイルまで保存できます。署名URL発行は1日10回までです。ローカル環境の`POST /files`も1ファイル・合計100MBの制限を適用し、multipart uploadを使用します。
+AWSの署名upload URLは5分、download URLは15分で期限切れになります。基本ユーザーは全員、PDF、画像（SVGを含む）、CSV、テキスト、Office文書を1ファイル1GB以下・合計1GB・最大50ファイルまで保存できます。署名URL発行は1日10回までです。ローカル環境の`POST /files`も1ファイル・合計1GBの制限を適用し、multipart uploadを使用します。
 
 ## 今後の改善候補
 

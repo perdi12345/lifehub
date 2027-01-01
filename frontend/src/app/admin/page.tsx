@@ -32,6 +32,11 @@ function roleLabel(role: string) {
   return "一般ユーザー";
 }
 
+function formatLastSeen(value: string | null) {
+  if (!value) return "接続時刻未記録";
+  return `最終接続 ${new Date(value).toLocaleString("ja-JP")}`;
+}
+
 export default function AdminPage() {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
@@ -120,6 +125,16 @@ export default function AdminPage() {
                       <td className="px-4 py-3">
                         <p className="font-medium text-slate-900 dark:text-slate-100">{user.name}</p>
                         <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{user.email}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                          <span
+                            aria-hidden="true"
+                            className={`h-2 w-2 shrink-0 rounded-full ${user.online ? "bg-emerald-500" : "bg-slate-400"}`}
+                          />
+                          <span className={user.online ? "font-semibold text-emerald-700 dark:text-emerald-300" : "font-medium text-slate-500 dark:text-slate-400"}>
+                            {user.online ? "オンライン" : "オフライン"}
+                          </span>
+                          <span className="text-slate-400 dark:text-slate-500">{formatLastSeen(user.last_seen_at)}</span>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{roleLabel(user.role)}</td>
                       <td className="px-4 py-3">

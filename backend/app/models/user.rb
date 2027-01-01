@@ -1,6 +1,8 @@
 class User < ApplicationRecord
   ROLES = %w[member admin super_admin].freeze
   SUPER_ADMIN_EMAIL = "admin@lifehubs.jp".freeze
+  ONLINE_WINDOW = 5.minutes
+  LAST_SEEN_UPDATE_INTERVAL = 1.minute
 
   include Devise::JWT::RevocationStrategies::JTIMatcher
 
@@ -14,6 +16,7 @@ class User < ApplicationRecord
   has_many :memos,        dependent: :destroy
   has_many :user_files,   dependent: :destroy
   has_many :user_operation_logs, dependent: :nullify
+  has_many :user_access_count_logs, dependent: :nullify
 
   validates :name, presence: true
   validates :role, inclusion: { in: ROLES }
@@ -30,6 +33,16 @@ class User < ApplicationRecord
 
   def suspended?
     suspended_at.present?
+  end
+
+  def online?(at: Time.current)
+    last_seen_at.present? && last_seen_at >= at - ONLINE_WINDOW
+  end
+
+  def record_activity!(at: Time.current)
+    return if last_seen_at.present? && last_seen_at >= at - LAST_SEEN_UPDATE_INTERVAL
+
+    update_column(:last_seen_at, at)
   end
 
   def active_for_authentication?

@@ -50,6 +50,22 @@ RSpec.describe "Api::V1::Admin", type: :request do
       expect(body.dig("users", 0, "role")).to eq("member")
       expect(body.dig("meta", "per_page")).to eq(20)
     end
+
+    it "returns each account's online state and last connection time" do
+      online_user = create(:user, email: "online@example.com")
+      offline_user = create(:user, email: "offline@example.com")
+      online_user.update_column(:last_seen_at, 4.minutes.ago)
+      offline_user.update_column(:last_seen_at, 6.minutes.ago)
+
+      get "/api/v1/admin/users", headers: admin_headers
+
+      expect(response).to have_http_status(:ok)
+      users = JSON.parse(response.body).fetch("users").index_by { |user| user.fetch("email") }
+      expect(users.dig(online_user.email, "online")).to be(true)
+      expect(users.dig(online_user.email, "last_seen_at")).to be_present
+      expect(users.dig(offline_user.email, "online")).to be(false)
+      expect(users.dig(offline_user.email, "last_seen_at")).to be_present
+    end
   end
 
   describe "GET /api/v1/admin/users/:id" do
@@ -217,6 +233,42 @@ RSpec.describe "Api::V1::Admin", type: :request do
       expect(response).to have_http_status(:ok)
       expect(UserOperationLog.count).to eq(operation_count)
       expect(AccessCountLog.where(http_method: "POST", endpoint: "api/v1/admin/users#suspend").sum(:request_count)).to be >= 1
+    end
+  end
+
+  describe "GET /api/v1/admin/visitors" do
+    it "counts each account once per day and groups its API requests" do
+      member_headers = admin_headers(member)
+      visitor_admin_headers = admin_headers
+      UserAccessCountLog.delete_all
+      2.times { get "/api/v1/me", headers: member_headers }
+      get "/api/v1/memos", headers: member_headers
+
+      get "/api/v1/admin/visitors?date=#{Date.current.iso8601}", headers: visitor_admin_headers
+
+      expect(response).to have_http_status(:ok)
+      body = JSON.parse(response.body)
+      expect(body.fetch("by_day").length).to eq((Date.current - 3.years + 1.day..Date.current).count)
+      expect(body.dig("selected_day", "visitor_count")).to eq(1)
+      account = body.dig("selected_day", "accounts").sole
+      expect(account).to include(
+        "user_id" => member.id,
+        "user_email" => member.email,
+        "user_name" => member.name,
+        "request_count" => 3,
+      )
+      expect(account.fetch("requests")).to include(
+        include("http_method" => "GET", "endpoint" => "api/v1/users#me", "status" => 200, "count" => 2),
+        include("http_method" => "GET", "endpoint" => "api/v1/memos#index", "status" => 200, "count" => 1),
+      )
+    end
+
+    it "rejects members and dates outside the three-year window" do
+      get "/api/v1/admin/visitors", headers: admin_headers(member)
+      expect(response).to have_http_status(:forbidden)
+
+      get "/api/v1/admin/visitors?date=#{(Date.current - 3.years).iso8601}", headers: admin_headers
+      expect(response).to have_http_status(:unprocessable_entity)
     end
   end
 end

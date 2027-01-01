@@ -28,6 +28,7 @@ Rails.application.routes.draw do
         end
         get "user_operation_logs", to: "user_operation_logs#index"
         get "access_counts", to: "access_counts#index"
+        get "visitors", to: "visitors#index"
       end
 
       # Assets

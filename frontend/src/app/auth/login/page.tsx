@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -21,11 +22,19 @@ export default function LoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const setSession = useAuthStore((s) => s.setSession);
+  const clearSession = useAuthStore((s) => s.clearSession);
+  const hasHydrated = useAuthStore((s) => s.hasHydrated);
   const { register, handleSubmit, setError, formState: { errors, isSubmitting } } = useForm<Form>({
     resolver: zodResolver(schema),
   });
 
+  useEffect(() => {
+    if (hasHydrated) clearSession();
+  }, [clearSession, hasHydrated]);
+
   const onSubmit = async (data: Form) => {
+    clearSession();
+
     try {
       const r = await api.post<AuthResponse>(
         "/auth/sign_in",
